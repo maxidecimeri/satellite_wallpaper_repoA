@@ -1,0 +1,216 @@
+# scripts/wallpaper_manager.py
+
+"""
+Enhanced wallpaper manager - sets wallpapers with automatic monitor detection and orientation awareness
+"""
+import json
+import random
+from pathlib import Path
+from datetime import datetime
+from typing import List, Optional, Dict
+
+# Import enhanced monitor utilities
+import sys
+sys.path.append(str(Path(__file__).parent.parent))
+from scripts.deploy.enhanced_monitor_utils import (
+    get_monitor_info, 
+    set_wallpapers_with_orientation_awareness, 
+    get_image_orientation,
+    DWPOS_FILL
+)
+
+
+# Configuration
+STATIC_IMAGE_ROOT = Path("static_backgrounds/manual_labels")
+TIME_BANDS = ["morning", "afternoon", "evening", "night"]
+
+
+def get_current_time_band() -> str:
+    """Determine current time of day."""
+    hour = datetime.now().hour
+    if 5 <= hour < 12:
+        return "morning"
+    elif 12 <= hour < 17:
+        return "afternoon"
+    elif 17 <= hour < 21:
+        return "evening"
+    else:
+        return "night"
+
+
+def load_geotag_sidecar(image_path: Path) -> Optional[Dict]:
+    """Load JSON sidecar for an image."""
+    sidecar = image_path.with_suffix(image_path.suffix + ".json")
+    if sidecar.exists():
+        try:
+            return json.loads(sidecar.read_text(encoding="utf-8"))
+        except Exception as e:
+            print(f"[WARN] Failed to load sidecar {sidecar}: {e}")
+    return None
+
+
+def filter_by_geo(images: List[Path], lat_range: tuple = None, lon_range: tuple = None) -> List[Path]:
+    """Filter images by geographic bounding box."""
+    if not lat_range and not lon_range:
+        return images  # No filtering
+    
+    filtered = []
+    for img in images:
+        geotag = load_geotag_sidecar(img)
+        if geotag and geotag.get("lat") and geotag.get("lon"):
+            lat, lon = geotag["lat"], geotag["lon"]
+            
+            # Check if within bounds
+            lat_ok = True if not lat_range else (lat_range[0] <= lat <= lat_range[1])
+            lon_ok = True if not lon_range else (lon_range[0] <= lon <= lon_range[1])
+            
+            if lat_ok and lon_ok:
+                filtered.append(img)
+    
+    return filtered if filtered else images  # Fallback to all if no matches
+
+
+def get_images_for_time(time_band: str) -> List[Path]:
+    """Get all images for a time band."""
+    time_dir = STATIC_IMAGE_ROOT / time_band
+    if not time_dir.exists():
+        print(f"[ERROR] Time directory not found: {time_dir}")
+        return []
+    
+    # Get all image files
+    images = []
+    for ext in ["*.jpg", "*.jpeg", "*.png"]:
+        images.extend(time_dir.glob(ext))
+    
+    return list(images)
+
+
+def select_wallpapers_by_orientation(
+    monitors: List, 
+    all_images: List[Path], 
+    geo_filter: bool = False
+) -> List[Path]:
+    """
+    Select wallpapers based on monitor orientations and available images.
+    
+    Args:
+        monitors: List of MonitorInfo objects
+        all_images: All available images for the current time band
+        geo_filter: Whether to apply geographic filtering
+        
+    Returns:
+        List of wallpaper paths, one per monitor
+    """
+    if not monitors or not all_images:
+        return []
+    
+    # Apply geographic filtering if requested
+    if geo_filter:
+        # Example: CONUS bounding box
+        all_images = filter_by_geo(all_images, lat_range=(24, 49), lon_range=(-125, -66))
+        print(f"[INFO] After geo filter: {len(all_images)} images")
+    
+    if not all_images:
+        print("[ERROR] No images available after filtering")
+        return []
+    
+    # Categorize images by orientation
+    portrait_images = [img for img in all_images if get_image_orientation(img) == "portrait"]
+    landscape_images = [img for img in all_images if get_image_orientation(img) == "landscape"]
+    
+    print(f"[DEBUG] Available images: {len(portrait_images)} portrait, {len(landscape_images)} landscape")
+    
+    # Categorize monitors by orientation
+    portrait_monitors = [m for m in monitors if m.is_portrait]
+    landscape_monitors = [m for m in monitors if not m.is_portrait]
+    
+    print(f"[DEBUG] Monitor setup: {len(portrait_monitors)} portrait, {len(landscape_monitors)} landscape")
+    
+    selected = []
+    
+    # Select images for portrait monitors
+    for i, monitor in enumerate(portrait_monitors):
+        if portrait_images:
+            # Prefer portrait images for portrait monitors
+            img = random.choice(portrait_images)
+        else:
+            # Fallback to any available image
+            img = random.choice(all_images)
+        selected.append(img)
+        print(f"[DEBUG] Monitor {monitor.index} (portrait): selected {img.name}")
+    
+    # Select images for landscape monitors
+    for i, monitor in enumerate(landscape_monitors):
+        if landscape_images:
+            # Prefer landscape images for landscape monitors
+            img = random.choice(landscape_images)
+        else:
+            # Fallback to any available image
+            img = random.choice(all_images)
+        selected.append(img)
+        print(f"[DEBUG] Monitor {monitor.index} (landscape): selected {img.name}")
+    
+    return selected
+
+
+def main():
+    """Main entry point."""
+    print("=" * 60)
+    print("Enhanced Wallpaper Manager - Orientation-Aware Monitor Detection")
+    print("=" * 60)
+    
+    # Get monitor information
+    print("\n[1/4] Detecting monitors...")
+    monitors = get_monitor_info()
+    if not monitors:
+        print("[FAIL] No monitors detected")
+        return 1
+    
+    print(f"[INFO] Found {len(monitors)} monitors:")
+    for monitor in monitors:
+        print(f"  Monitor {monitor.index}: {monitor.width}x{monitor.height} ({monitor.orientation})")
+    
+    # Get current time band and images
+    print("\n[2/4] Loading images for current time...")
+    time_band = get_current_time_band()
+    print(f"[INFO] Current time band: {time_band}")
+    
+    images = get_images_for_time(time_band)
+    print(f"[DEBUG] Looking in: {STATIC_IMAGE_ROOT / time_band}")
+    print(f"[DEBUG] Path exists: {(STATIC_IMAGE_ROOT / time_band).exists()}")
+    print(f"[DEBUG] Number of images found: {len(images)}")
+    if images:
+        print(f"[DEBUG] First 3 images: {[img.name for img in images[:3]]}")
+        
+    print(f"[INFO] Found {len(images)} images for {time_band}")
+    
+    if not images:
+        print(f"[FAIL] No images found for {time_band}")
+        return 1
+    
+    # Select wallpapers based on monitor orientations
+    print("\n[3/4] Selecting orientation-appropriate wallpapers...")
+    wallpapers = select_wallpapers_by_orientation(monitors, images, geo_filter=False)
+    
+    if not wallpapers:
+        print("[FAIL] No wallpapers selected")
+        return 1
+    
+    print(f"\n[INFO] Selected wallpapers:")
+    for i, wp in enumerate(wallpapers):
+        orientation = get_image_orientation(wp)
+        print(f"  Wallpaper {i}: {wp.name} ({orientation})")
+    
+    # Set wallpapers with orientation awareness
+    print("\n[4/4] Setting wallpapers...")
+    try:
+        set_wallpapers_with_orientation_awareness(wallpapers, scale_mode=DWPOS_FILL)
+        print("\n[SUCCESS] Wallpapers set with orientation awareness!")
+        return 0
+    except Exception as e:
+        print(f"\n[ERROR] Failed to set wallpapers: {e}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

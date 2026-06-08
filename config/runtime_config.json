@@ -8,6 +8,13 @@
     "live_monitor_index": 2   
   },
   
+  "monitor_roles": {
+    "0": "static",
+    "1": "static", 
+    "2": "live_satellite",
+    "3": "disabled"
+  },
+  
   "views": {
     "GOES-19_East_752W_Full_Disk_GeoColor_CIRA": {
       "fps": 2.0,
