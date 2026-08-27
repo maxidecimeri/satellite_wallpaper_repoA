@@ -42,3 +42,8 @@ static_backgrounds/
 
 #past versions
 Archive/
+# scratch and local env
+_scratch/
+agent_runs/
+satellite_wallpaperA/
+*-env/

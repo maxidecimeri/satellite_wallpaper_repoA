@@ -13,15 +13,29 @@ from typing import List, Optional, Dict
 import sys
 sys.path.append(str(Path(__file__).parent.parent))
 from scripts.deploy.enhanced_monitor_utils import (
-    get_monitor_info, 
-    set_wallpapers_with_orientation_awareness, 
+    get_monitor_info,
+    filter_monitors_by_role,
+    set_wallpapers_with_orientation_awareness,
     get_image_orientation,
     DWPOS_FILL
 )
 
 
 # Configuration
-STATIC_IMAGE_ROOT = Path("static_backgrounds/manual_labels")
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+
+def _static_root() -> Path:
+    cfg_file = _REPO_ROOT / "config" / "runtime_config.json"
+    try:
+        cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        p = cfg.get("paths", {}).get("static_root")
+        if p:
+            return Path(p)
+    except Exception as e:
+        print(f"[WARN] Could not read paths.static_root ({e}); using repo-local fallback")
+    return _REPO_ROOT / "static_backgrounds" / "manual_labels"
+
+STATIC_IMAGE_ROOT = _static_root()
 TIME_BANDS = ["morning", "afternoon", "evening", "night"]
 
 
@@ -169,6 +183,13 @@ def main():
     print(f"[INFO] Found {len(monitors)} monitors:")
     for monitor in monitors:
         print(f"  Monitor {monitor.index}: {monitor.width}x{monitor.height} ({monitor.orientation})")
+
+    static_monitors = filter_monitors_by_role(monitors, "static")
+    if not static_monitors:
+        print("[FAIL] No monitors assigned the 'static' role")
+        return 1
+    print(f"[INFO] {len(static_monitors)} static monitors: {[m.index for m in static_monitors]}")
+    monitors = static_monitors
     
     # Get current time band and images
     print("\n[2/4] Loading images for current time...")
@@ -204,7 +225,7 @@ def main():
     # Set wallpapers with orientation awareness
     print("\n[4/4] Setting wallpapers...")
     try:
-        set_wallpapers_with_orientation_awareness(wallpapers, scale_mode=DWPOS_FILL)
+        set_wallpapers_with_orientation_awareness(wallpapers, scale_mode=DWPOS_FILL, monitors=static_monitors)
         print("\n[SUCCESS] Wallpapers set with orientation awareness!")
         return 0
     except Exception as e:

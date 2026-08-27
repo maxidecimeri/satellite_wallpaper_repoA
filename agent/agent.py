@@ -81,7 +81,6 @@ class Agent:
                 response = self.client.messages.create(
                     model=MODEL,
                     max_tokens=4096,
-                    temperature=TEMPERATURE,
                     system=SYSTEM_PROMPT,
                     messages=self.conversation_history,
                     tools=TOOL_DEFINITIONS

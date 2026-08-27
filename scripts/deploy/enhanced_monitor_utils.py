@@ -4,6 +4,7 @@ Enhanced monitor utilities with orientation detection and smart wallpaper assign
 """
 import json
 import os
+import sys
 from pathlib import Path
 from typing import List, Tuple, Optional, Dict, NamedTuple
 from dataclasses import dataclass
@@ -16,27 +17,32 @@ from comtypes import GUID, HRESULT, IUnknown, COMMETHOD
 from comtypes.client import CreateObject
 
 # ---------------- Config ----------------
-RUNTIME_CONFIG = Path("runtime_config.json")
+# Monitor roles are the SOLE authority for which monitor does what.
+# See scripts/deploy/monitor_roles.py and config/runtime_config.json.
+# Detection here is deliberately unfiltered: it reports the hardware as-is.
 
-def _load_runtime_config() -> dict:
-    if RUNTIME_CONFIG.exists():
-        try:
-            return json.loads(RUNTIME_CONFIG.read_text(encoding="utf-8"))
-        except Exception:
-            return {}
-    return {}
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
-def live_monitor_index() -> Optional[int]:
-    env = os.environ.get("LIVE_MONITOR_INDEX")
-    if env and env.strip().isdigit():
-        return int(env.strip())
-    cfg = _load_runtime_config()
-    if isinstance(cfg.get("live_index"), int):
-        return cfg["live_index"]
-    defaults = cfg.get("defaults") or {}
-    if isinstance(defaults.get("live_index"), int):
-        return defaults["live_index"]
-    return None
+
+def filter_monitors_by_role(monitors, role: str = "static"):
+    """Filter detected monitors by configured role. monitor_roles is authoritative."""
+    try:
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from scripts.deploy.monitor_roles import load_monitor_roles
+        cfg = load_monitor_roles(REPO_ROOT / "config" / "runtime_config.json")
+    except Exception as e:
+        print(f"[WARN] Could not load monitor roles ({e}); treating all monitors as '{role}'.")
+        return list(monitors)
+
+    kept = []
+    for m in monitors:
+        r = cfg.get_role(m.index)
+        if r == role:
+            kept.append(m)
+        else:
+            print(f"[DEBUG] Monitor {m.index} excluded from '{role}' set (role={r})")
+    return kept
 
 # ---------------- COM definitions ----------------
 CLSID_DesktopWallpaper = GUID("{C2CF3110-460E-4FC1-B9D0-8A1C0C9CC4BD}")
@@ -117,15 +123,9 @@ def get_monitor_info() -> List[MonitorInfo]:
         # Get monitor count
         monitor_count = dw.GetMonitorDevicePathCount()
         
-        live_idx = live_monitor_index()
-        print(f"[DEBUG] Total monitors detected: {monitor_count}, live monitor index: {live_idx}")
-        
+        print(f"[DEBUG] Total monitors detected: {monitor_count}")
+
         for i in range(monitor_count):
-            # Skip if this is the live monitor
-            if live_idx is not None and i == live_idx:
-                print(f"[DEBUG] Skipping monitor {i} (live monitor)")
-                continue
-                
             try:
                 # Get monitor ID and rectangle
                 monitor_id = dw.GetMonitorDevicePathAt(i)
@@ -148,8 +148,7 @@ def get_monitor_info() -> List[MonitorInfo]:
                 
             except Exception as e:
                 print(f"[WARN] Failed to get info for monitor {i}: {e}")
-                # Stop processing on first error to avoid the "24 monitors" issue
-                break
+                continue
                 
     except Exception as e:
         print(f"[ERROR] Failed to get monitor information: {e}")
@@ -240,23 +239,27 @@ def assign_wallpapers_by_orientation(
     return assignments
 
 def set_wallpapers_with_orientation_awareness(
-    wallpaper_paths: List[Path], 
-    scale_mode: int = DWPOS_FILL
+    wallpaper_paths: List[Path],
+    scale_mode: int = DWPOS_FILL,
+    monitors: Optional[List["MonitorInfo"]] = None
 ) -> None:
     """
     Set wallpapers with automatic orientation matching.
+
+    monitors: pre-filtered list of static-role monitors. If None, detects and
+    role-filters here so legacy callers still behave correctly.
     """
     if not wallpaper_paths:
         print("[INFO] No wallpaper paths provided; skipping wallpaper set.")
         return
-    
-    # Get monitor information
-    monitors = get_monitor_info()
+
+    if monitors is None:
+        monitors = filter_monitors_by_role(get_monitor_info(), "static")
     if not monitors:
-        print("[ERROR] No monitors found or all monitors are live monitors.")
+        print("[ERROR] No static-role monitors available.")
         return
-    
-    print(f"[INFO] Found {len(monitors)} monitors (excluding live monitor):")
+
+    print(f"[INFO] Applying to {len(monitors)} static monitors:")
     for monitor in monitors:
         print(f"  Monitor {monitor.index}: {monitor.width}x{monitor.height} ({monitor.orientation})")
     

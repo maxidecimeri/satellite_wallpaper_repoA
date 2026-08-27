@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
 
 # Model configuration
-MODEL = "claude-sonnet-4-20250514"  # The latest and greatest
+MODEL = "claude-sonnet-4-6"  # The latest and greatest
 MAX_ITERATIONS = 30  # Safety limit for agent loops
 TEMPERATURE = 0.7
 

@@ -4,17 +4,14 @@
     "hold_last_sec": 30,
     "clean_materials": false,
     "stage_only": false,
-    "hold_mode": "hardlink",
-    "live_monitor_index": 2   
+    "hold_mode": "hardlink"
   },
-  
   "monitor_roles": {
     "0": "static",
-    "1": "static", 
+    "1": "static",
     "2": "live_satellite",
     "3": "disabled"
   },
-  
   "views": {
     "GOES-19_East_752W_Full_Disk_GeoColor_CIRA": {
       "fps": 2.0,
@@ -28,5 +25,9 @@
       "fps": 1.5,
       "hold_last_sec": 45
     }
+  },
+  "paths": {
+    "static_root": "G:\\GitHub\\satellite-wallpaper\\static_backgrounds\\manual_labels",
+    "sequences_root": "G:\\GitHub\\satellite-wallpaper\\processed-images"
   }
 }
