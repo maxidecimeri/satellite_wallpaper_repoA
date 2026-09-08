@@ -5,11 +5,16 @@ import shutil
 import errno
 from json import JSONDecodeError
 from pathlib import Path
-from config_loader import OUTPUT_BASE_DIR, build_view_key, canonicalize
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parent.parent.parent
+if str(_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_ROOT))
+from config.config_loader import OUTPUT_BASE_DIR, build_view_key, canonicalize
 
-PROJECTS_JSON_PATH = Path("projects.json")
-VIEWS_JSON_PATH = Path("views_config.json")
-RUNTIME_CFG_PATH = Path("runtime_config.json")
+PROJECTS_JSON_PATH = _ROOT / "config" / "projects.json"
+VIEWS_JSON_PATH = (_ROOT / "config" / _ROOT / "config" / "views_config.json")
+RUNTIME_CFG_PATH = _ROOT / "config" / "runtime_config.json"
 
 # env overrides (optional)
 ENV_STAGE_ONLY = os.environ.get("STAGE_ONLY", "")
