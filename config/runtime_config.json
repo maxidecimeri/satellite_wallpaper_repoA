@@ -31,7 +31,7 @@
     "sequences_root": "G:\\GitHub\\satellite-wallpaper\\processed-images"
   },
   "storage": {
-    "max_total_gb": 40,
+    "max_total_gb": 60,
     "max_age_days": 14,
     "min_sequences_per_view": 3,
     "protected_paths": []

@@ -4,7 +4,12 @@ import json
 import re
 from pathlib import Path
 from playwright.async_api import async_playwright
-from config_loader import OUTPUT_BASE_DIR, HOMEPAGE_URL, build_view_key
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parent.parent.parent
+if str(_ROOT) not in _sys.path:
+    _sys.path.insert(0, str(_ROOT))
+from config.config_loader import OUTPUT_BASE_DIR, HOMEPAGE_URL, build_view_key
 import sys
 
 try:
@@ -13,7 +18,7 @@ except Exception:
     pass
 
 
-VIEWS_JSON_PATH = Path("views_config.json")
+VIEWS_JSON_PATH = Path(_ROOT / "config" / "views_config.json")
 
 async def select_dropdown_option(page, button_id, option_text):
     print(f"[INFO] Selecting '{option_text}' from {button_id}")
@@ -89,14 +94,9 @@ async def run_task(view):
         page = await context.new_page()
 
         try:
-            await page.goto(HOMEPAGE_URL, wait_until="load", timeout=60_000)
-            async with context.expect_page() as new_page_info:
-                await page.locator('li#menu-item-5171 > a:has-text("Real-Time Data")').click()
-                await page.locator('li#menu-item-6391 > a:has-text("SLIDER")').click()
-            slider_page = await new_page_info.value
-            await page.close()
+            slider_page = page
+            await slider_page.goto(HOMEPAGE_URL, wait_until="domcontentloaded", timeout=60_000)
 
-            await slider_page.wait_for_load_state("networkidle", timeout=60_000)
             await slider_page.locator("#satelliteSelectorChange-button").wait_for(state="visible", timeout=60_000)
 
             await select_dropdown_option(slider_page, "satelliteSelectorChange-button", view["sat"])
