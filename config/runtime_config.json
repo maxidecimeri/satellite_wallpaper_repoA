@@ -35,5 +35,11 @@
     "max_age_days": 14,
     "min_sequences_per_view": 3,
     "protected_paths": []
+  },
+  "live_view_footprint": {
+    "center_lat": 0.0,
+    "center_lon": -75.2,
+    "max_angle_deg": 75,
+    "min_keep": 8
   }
 }

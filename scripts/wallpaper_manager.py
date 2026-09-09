@@ -63,6 +63,31 @@ def load_geotag_sidecar(image_path: Path) -> Optional[Dict]:
     return None
 
 
+def filter_by_footprint(images: List[Path], center_lat: float, center_lon: float,
+                        max_angle_deg: float, min_keep: int = 8) -> List[Path]:
+    """Keep images whose coordinates fall on the visible disk of the live satellite view.
+
+    In-view = great-circle angle from the sub-satellite point <= max_angle_deg.
+    Tiered fallback: if fewer than min_keep survive, use the full set.
+    """
+    import math
+    in_view, geocoded = [], 0
+    for img in images:
+        g = load_geotag_sidecar(img)
+        if g and g.get("lat") is not None and g.get("lon") is not None:
+            geocoded += 1
+            la1, lo1 = math.radians(g["lat"]), math.radians(g["lon"])
+            la2, lo2 = math.radians(center_lat), math.radians(center_lon)
+            cosang = math.sin(la1) * math.sin(la2) + math.cos(la1) * math.cos(la2) * math.cos(lo1 - lo2)
+            if math.degrees(math.acos(min(1.0, max(-1.0, cosang)))) <= max_angle_deg:
+                in_view.append(img)
+    if len(in_view) >= min_keep:
+        print(f"[INFO] Footprint filter: {len(in_view)}/{len(images)} in view ({geocoded} geocoded)")
+        return in_view
+    print(f"[INFO] Footprint filter: only {len(in_view)} in view, below floor {min_keep}; using all {len(images)} ({geocoded} geocoded)")
+    return images
+
+
 def filter_by_geo(images: List[Path], lat_range: tuple = None, lon_range: tuple = None) -> List[Path]:
     """Filter images by geographic bounding box."""
     if not lat_range and not lon_range:
@@ -118,11 +143,17 @@ def select_wallpapers_by_orientation(
     if not monitors or not all_images:
         return []
     
-    # Apply geographic filtering if requested
+    # Filter to the live satellite view footprint
     if geo_filter:
-        # Example: CONUS bounding box
-        all_images = filter_by_geo(all_images, lat_range=(24, 49), lon_range=(-125, -66))
-        print(f"[INFO] After geo filter: {len(all_images)} images")
+        try:
+            _cfg = json.loads((_REPO_ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
+            _fp = _cfg.get("live_view_footprint", {})
+        except Exception:
+            _fp = {}
+        all_images = filter_by_footprint(
+            all_images,
+            _fp.get("center_lat", 0.0), _fp.get("center_lon", -75.2),
+            _fp.get("max_angle_deg", 75), _fp.get("min_keep", 8))
     
     if not all_images:
         print("[ERROR] No images available after filtering")
@@ -197,6 +228,16 @@ def main():
     print(f"[INFO] Current time band: {time_band}")
     
     images = get_images_for_time(time_band)
+    if not images:
+        _fallbacks = {"night": ["evening", "morning", "afternoon"],
+                      "evening": ["afternoon", "night", "morning"],
+                      "morning": ["afternoon", "evening", "night"],
+                      "afternoon": ["morning", "evening", "night"]}
+        for _fb in _fallbacks.get(time_band, []):
+            images = get_images_for_time(_fb)
+            if images:
+                print(f"[INFO] '{time_band}' band empty; falling back to '{_fb}' ({len(images)} images)")
+                break
     print(f"[DEBUG] Looking in: {STATIC_IMAGE_ROOT / time_band}")
     print(f"[DEBUG] Path exists: {(STATIC_IMAGE_ROOT / time_band).exists()}")
     print(f"[DEBUG] Number of images found: {len(images)}")
@@ -211,7 +252,7 @@ def main():
     
     # Select wallpapers based on monitor orientations
     print("\n[3/4] Selecting orientation-appropriate wallpapers...")
-    wallpapers = select_wallpapers_by_orientation(monitors, images, geo_filter=False)
+    wallpapers = select_wallpapers_by_orientation(monitors, images, geo_filter=True)
     
     if not wallpapers:
         print("[FAIL] No wallpapers selected")
