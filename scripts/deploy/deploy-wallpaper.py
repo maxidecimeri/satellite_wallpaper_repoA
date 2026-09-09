@@ -184,7 +184,7 @@ def deploy_latest_frames(view_config: dict, project_path_str: str, opts: dict):
         m = staging_dir / "current_manifest.json"
         if m.exists():
             shutil.copy2(m, Path(project_path_str) / "current_manifest.json")
-            print("  ℹ[ALERT]  current_manifest.json written.")
+            print("  [ALERT]  current_manifest.json written.")
     except Exception as e:
         print(f"  [WARN]  manifest copy failed: {e}")
 
@@ -211,7 +211,7 @@ def main():
             opts = effective_opts(key, runtime_cfg)
             deploy_latest_frames(view, proj, opts)
         else:
-            print(f"ℹ[ALERT]  Skip '{key}' — no projects.json entry")
+            print(f"[ALERT]  Skip '{key}' — no projects.json entry")
 
     print("\n[SUCCESS] All deployment tasks complete.")
 

@@ -1,4 +1,5 @@
 @echo off
+set PYTHONIOENCODING=utf-8
 cd /d G:\GitHub\satellite_wallpaper_repoA
 set PY=G:\GitHub\satellite_wallpaper_repoA\satellite_wallpaperA\Scripts\python.exe
 echo ===== cycle start %date% %time% ===== >> logs\cycle.log
