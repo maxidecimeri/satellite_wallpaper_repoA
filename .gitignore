@@ -47,3 +47,5 @@ _scratch/
 agent_runs/
 satellite_wallpaperA/
 *-env/
+
+processed-images/
