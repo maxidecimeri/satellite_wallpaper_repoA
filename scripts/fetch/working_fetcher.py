@@ -89,7 +89,7 @@ async def run_task(view):
     print(f"\n{'='*25}\n[START] Processing: {parent_folder_name}\n{'='*25}")
 
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=False, slow_mo=250)
+        browser = await p.chromium.launch(headless=True)
         context = await browser.new_context(accept_downloads=True)
         page = await context.new_page()
 
