@@ -17,11 +17,14 @@ for view in views:
         print(f"[SKIP] {view}: no staged frames"); continue
     fps = cfg.get("views", {}).get(view, {}).get("fps", cfg.get("defaults", {}).get("fps", 2.0))
     out = out_dir / f"{view}.mp4"
+    tmp = out_dir / f"{view}.tmp.mp4"
     cmd = ["ffmpeg", "-y", "-framerate", str(fps), "-i", str(staging / "frame_%03d.png"),
-           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", str(out)]
+           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart", str(tmp)]
     print(f"[RUN ] {view}: {len(frames)} frames @ {fps} fps")
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode == 0:
+        import os
+        os.replace(tmp, out)
         print(f"[ OK ] {out.name}  ({out.stat().st_size/1024**2:.1f} MB)")
     else:
         print(f"[FAIL] {view}:"); print(r.stderr[-800:])
