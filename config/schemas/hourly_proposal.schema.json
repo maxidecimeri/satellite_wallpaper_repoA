@@ -1,0 +1,244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HourlyProposal",
+  "description": "The planner's editorial decision for one hour, with reasons. Dry-run until approved.",
+  "type": "object",
+  "required": [
+    "proposal_id",
+    "generated_at_local",
+    "home",
+    "budget",
+    "items",
+    "status"
+  ],
+  "properties": {
+    "proposal_id": {
+      "type": "string"
+    },
+    "generated_at_local": {
+      "type": "string"
+    },
+    "home": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lon",
+        "label"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lon": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "home": {
+          "type": "number"
+        },
+        "education": {
+          "type": "number"
+        },
+        "events": {
+          "type": "number"
+        },
+        "exploration": {
+          "type": "number"
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "observation_spec",
+          "duration_min",
+          "reason"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "home",
+              "education",
+              "event",
+              "exploration",
+              "hold"
+            ]
+          },
+          "observation_spec": {
+            "type": "object",
+            "required": [
+              "satellite",
+              "sector",
+              "product"
+            ],
+            "properties": {
+              "satellite": {
+                "type": "string"
+              },
+              "sector": {
+                "type": "string"
+              },
+              "product": {
+                "type": "string"
+              },
+              "num": {
+                "type": "integer"
+              },
+              "step_min": {
+                "type": "integer"
+              }
+            }
+          },
+          "duration_min": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "lesson_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "focus": {
+            "oneOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "center_lat",
+                  "center_lon",
+                  "max_angle_deg"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "disk"
+                  },
+                  "center_lat": {
+                    "type": "number"
+                  },
+                  "center_lon": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "max_angle_deg": {
+                    "type": "number"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "lat",
+                  "lon"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "bbox"
+                  },
+                  "lat": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "lon": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  "approx": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "lat",
+                  "lon"
+                ],
+                "properties": {
+                  "type": {
+                    "const": "point"
+                  },
+                  "lat": {
+                    "type": "number"
+                  },
+                  "lon": {
+                    "type": "number"
+                  },
+                  "radius_km": {
+                    "type": "number"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "enum": [
+                      "roaming",
+                      "unknown"
+                    ]
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                }
+              }
+            ]
+          },
+          "statics_policy": {
+            "enum": [
+              "focus",
+              "hold_previous",
+              "global_fallback",
+              "contrast"
+            ]
+          },
+          "caption": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "held_from_previous": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "status": {
+      "enum": [
+        "dry-run",
+        "approved",
+        "applied"
+      ]
+    }
+  }
+}

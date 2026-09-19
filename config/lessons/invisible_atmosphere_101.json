@@ -1,0 +1,38 @@
+{
+  "lesson_id": "invisible_atmosphere_101",
+  "title": "The atmosphere with the clouds removed",
+  "objective": "See that water-vapor imagery never shows the surface: it images moisture at altitude, so large-scale flow, jet streams and dry slots become visible even in clear skies.",
+  "level": 2,
+  "prerequisites": [
+    "cloud_top_temperature_101"
+  ],
+  "observations": [
+    {
+      "role": "A",
+      "product": "band_13",
+      "product_family": "longwave_ir"
+    },
+    {
+      "role": "B",
+      "product": "band_08",
+      "product_family": "water_vapor"
+    }
+  ],
+  "constraints": {
+    "same_sector": true,
+    "same_interval": true,
+    "illumination": "any",
+    "focus_relation": "any"
+  },
+  "narration": {
+    "intro": "Two infrared bands, one sees the ground, one cannot.",
+    "A": "Band 13 sees to the surface wherever there is no cloud.",
+    "B": "Band 8 (6.2 micron) is absorbed by upper-tropospheric water vapor, so it only ever shows moisture high in the atmosphere. Dark means dry descending air; bright means moist.",
+    "compare": "Look for a region that is cloud-free in Band 13. In Band 8 it is not empty: the swirls and boundaries there are the upper-level flow steering the weather you saw in the other bands."
+  },
+  "success_criterion": "Point to a clear-sky area in Band 13 and describe what Band 8 shows there.",
+  "claim_level": "measures",
+  "sources": [
+    "http://cimss.ssec.wisc.edu/goes/OCLOFactSheetPDFs/ABIQuickGuide_Band08.pdf"
+  ]
+}

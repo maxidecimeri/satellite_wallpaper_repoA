@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ObservationRecord",
+  "description": "What was actually observed and shown. Catalog says what could be shown; this records what was.",
+  "type": "object",
+  "required": [
+    "observation_id",
+    "satellite",
+    "sector",
+    "product",
+    "catalog_revision",
+    "acquired",
+    "fetched_at_utc",
+    "footprint",
+    "focus"
+  ],
+  "properties": {
+    "observation_id": {
+      "type": "string"
+    },
+    "view_key": {
+      "type": "string"
+    },
+    "satellite": {
+      "type": "string"
+    },
+    "sector": {
+      "type": "string"
+    },
+    "product": {
+      "type": "string"
+    },
+    "product_family": {
+      "type": "string"
+    },
+    "catalog_revision": {
+      "type": "string",
+      "description": "fetched_at of the rammb_catalog used"
+    },
+    "acquired": {
+      "type": "object",
+      "required": [
+        "start_utc",
+        "end_utc",
+        "frame_times_utc"
+      ],
+      "properties": {
+        "start_utc": {
+          "type": "string"
+        },
+        "end_utc": {
+          "type": "string"
+        },
+        "frame_times_utc": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "cadence_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "fetched_at_utc": {
+      "type": "string"
+    },
+    "footprint": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "center_lat",
+            "center_lon",
+            "max_angle_deg"
+          ],
+          "properties": {
+            "type": {
+              "const": "disk"
+            },
+            "center_lat": {
+              "type": "number"
+            },
+            "center_lon": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max_angle_deg": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "lat",
+            "lon"
+          ],
+          "properties": {
+            "type": {
+              "const": "bbox"
+            },
+            "lat": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "lon": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "approx": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "lat",
+            "lon"
+          ],
+          "properties": {
+            "type": {
+              "const": "point"
+            },
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            },
+            "radius_km": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "roaming",
+                "unknown"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "focus": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "center_lat",
+            "center_lon",
+            "max_angle_deg"
+          ],
+          "properties": {
+            "type": {
+              "const": "disk"
+            },
+            "center_lat": {
+              "type": "number"
+            },
+            "center_lon": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "max_angle_deg": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "lat",
+            "lon"
+          ],
+          "properties": {
+            "type": {
+              "const": "bbox"
+            },
+            "lat": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "lon": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "approx": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type",
+            "lat",
+            "lon"
+          ],
+          "properties": {
+            "type": {
+              "const": "point"
+            },
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            },
+            "radius_km": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "enum": [
+                "roaming",
+                "unknown"
+              ]
+            },
+            "note": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "illumination": {
+      "type": "object",
+      "properties": {
+        "focus_center_solar_alt_deg": {
+          "type": "number"
+        },
+        "state": {
+          "enum": [
+            "day",
+            "night",
+            "twilight",
+            "mixed",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "render": {
+      "type": "object",
+      "properties": {
+        "fps": {
+          "type": "number"
+        },
+        "canvas": {
+          "type": "string"
+        },
+        "crop": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "mp4": {
+          "type": "string"
+        },
+        "rendered_at_utc": {
+          "type": "string"
+        }
+      }
+    },
+    "caption": {
+      "type": "object",
+      "required": [
+        "headline",
+        "claim_level"
+      ],
+      "properties": {
+        "headline": {
+          "type": "string"
+        },
+        "body": {
+          "type": "string"
+        },
+        "claim_level": {
+          "enum": [
+            "measures",
+            "consistent_with",
+            "authority_identified"
+          ]
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "lesson_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "displayed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start_local": {
+            "type": "string"
+          },
+          "end_local": {
+            "type": "string"
+          },
+          "monitor": {
+            "type": "integer"
+          }
+        }
+      }
+    }
+  }
+}

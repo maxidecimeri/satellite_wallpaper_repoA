@@ -23,8 +23,15 @@ for view in views:
     print(f"[RUN ] {view}: {len(frames)} frames @ {fps} fps")
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode == 0:
-        import os
-        os.replace(tmp, out)
+        import os, time
+        for _attempt in range(5):
+            try:
+                os.replace(tmp, out); break
+            except PermissionError:
+                time.sleep(2)
+        else:
+            print(f"[WARN] {out.name} locked by player; kept {tmp.name} for next cycle")
+            continue
         print(f"[ OK ] {out.name}  ({out.stat().st_size/1024**2:.1f} MB)")
     else:
         print(f"[FAIL] {view}:"); print(r.stderr[-800:])

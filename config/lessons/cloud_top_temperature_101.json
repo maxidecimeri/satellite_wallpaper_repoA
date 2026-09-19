@@ -1,0 +1,39 @@
+{
+  "lesson_id": "cloud_top_temperature_101",
+  "title": "Why do these clouds look different in infrared?",
+  "objective": "Understand that Band 13 brightness temperature maps to cloud-top height: colder means higher, and the coldest tops mark the deepest convection, visible day or night.",
+  "level": 2,
+  "prerequisites": [
+    "observe_the_earth_101"
+  ],
+  "observations": [
+    {
+      "role": "A",
+      "product": "geocolor",
+      "product_family": "true_color_blend"
+    },
+    {
+      "role": "B",
+      "product": "band_13",
+      "product_family": "longwave_ir"
+    }
+  ],
+  "constraints": {
+    "same_sector": true,
+    "same_interval": true,
+    "illumination": "any",
+    "focus_relation": "home"
+  },
+  "narration": {
+    "intro": "The same scene, two instruments.",
+    "A": "GeoColor is what your eye would see by day; at night it substitutes an infrared-based rendering with city lights for reference.",
+    "B": "Band 13 (10.3 micron) measures emitted heat through a clean atmospheric window. Bright/cold pixels are high cloud tops; the coldest cores are the deepest storms.",
+    "compare": "Find a cloud that looks flat and white in GeoColor. In Band 13, does its center read colder than its edges? A cold core inside a broad shield is vertical development you cannot see in true color."
+  },
+  "success_criterion": "Identify one cloud whose Band 13 core is colder than its surroundings and say why that implies height.",
+  "claim_level": "measures",
+  "sources": [
+    "http://cimss.ssec.wisc.edu/goes/OCLOFactSheetPDFs/ABIQuickGuide_Band13.pdf",
+    "https://rammb.cira.colostate.edu/training/visit/quick_guides/QuickGuide_CIRA_Geocolor_20171019.pdf"
+  ]
+}
