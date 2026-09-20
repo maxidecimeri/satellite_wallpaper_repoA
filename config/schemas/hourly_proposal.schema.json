@@ -97,6 +97,21 @@
               },
               "step_min": {
                 "type": "integer"
+              },
+              "frames": {
+                "type": "integer"
+              },
+              "window_min": {
+                "type": "number"
+              },
+              "loop_seconds": {
+                "type": "number"
+              },
+              "titles": {
+                "type": "object"
+              },
+              "view_key": {
+                "type": "string"
               }
             }
           },
@@ -223,6 +238,18 @@
           },
           "caption": {
             "type": "object"
+          },
+          "group_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sync_policy": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }
@@ -236,9 +263,19 @@
     "status": {
       "enum": [
         "dry-run",
+        "staged",
         "approved",
         "applied"
       ]
+    },
+    "now_utc": {
+      "type": "string"
+    },
+    "unfilled": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

@@ -1,0 +1,33 @@
+{
+  "lesson_id": "observe_the_earth_101",
+  "title": "Observe the Earth",
+  "objective": "Read the basic geography and visible atmospheric structure of your home hemisphere in true color: land, ocean, cloud decks, the day/night terminator.",
+  "level": 1,
+  "prerequisites": [],
+  "requires": [
+    "terminator"
+  ],
+  "observations": [
+    {
+      "role": "A",
+      "product": "geocolor",
+      "product_family": "true_color_blend"
+    }
+  ],
+  "constraints": {
+    "same_sector": true,
+    "same_interval": true,
+    "illumination": "any",
+    "focus_relation": "home"
+  },
+  "narration": {
+    "intro": "Start with what your eye would see.",
+    "A": "GeoColor approximates true color by day. At night it swaps to an infrared rendering with a city-lights layer so you can still place features geographically.",
+    "compare": "Find the terminator, the line between day and night. Everything east of it is later in the day than you; watch the cloud tops catch low sun along it."
+  },
+  "success_criterion": "Locate home on the disk and name one cloud feature within a thousand kilometers of it.",
+  "claim_level": "measures",
+  "sources": [
+    "https://rammb.cira.colostate.edu/training/visit/quick_guides/QuickGuide_CIRA_Geocolor_20171019.pdf"
+  ]
+}

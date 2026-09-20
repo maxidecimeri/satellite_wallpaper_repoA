@@ -41,5 +41,22 @@
     "center_lon": -75.2,
     "max_angle_deg": 75,
     "min_keep": 8
+  },
+  "home": {
+    "lat": 33.749,
+    "lon": -84.388,
+    "label": "Atlanta, GA"
+  },
+  "planner": {
+    "budget": {
+      "home": 0.3,
+      "education": 0.3,
+      "events": 0.25,
+      "exploration": 0.15
+    },
+    "hour_minutes": 60,
+    "min_item_minutes": 10,
+    "lesson_cooldown_hours": 24,
+    "family_cooldown_hours": 6
   }
 }
