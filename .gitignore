@@ -51,3 +51,11 @@ satellite_wallpaperA/
 processed-images/
 
 ingest/
+
+wallpapers/*.a.mp4
+wallpapers/*.b.mp4
+wallpapers/*.tmp.mp4
+wallpapers/*.part
+wallpapers/display_state.json
+wallpapers/*.prepared.txtwallpapers/*.mp4
+logs/janitor_*.txt
