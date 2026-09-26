@@ -147,10 +147,11 @@ async def run_task(view):
 
 async def main():
     try:
-        with open(VIEWS_JSON_PATH, 'r', encoding='utf-8') as f:
+        _cfg_path = sys.argv[1] if len(sys.argv) > 1 else VIEWS_JSON_PATH
+        with open(_cfg_path, 'r', encoding='utf-8') as f:
             views = json.load(f)
     except Exception as e:
-        print(f"[ERROR] Failed to load {VIEWS_JSON_PATH}: {e}")
+        print(f"[ERROR] Failed to load {_cfg_path}: {e}")
         return
 
     for view in views:

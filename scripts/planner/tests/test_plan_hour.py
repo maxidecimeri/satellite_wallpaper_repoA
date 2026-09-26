@@ -82,5 +82,28 @@ class PlanHourTests(unittest.TestCase):
             keys = [i["observation_spec"]["view_key"] for i in p["items"]]
             self.assertEqual(len(keys), len(set(keys)), f"duplicate observation in proposal: {keys}")
 
+    def test_terminator_is_computed_not_assumed(self):
+        night_box = {"type": "bbox", "lat": [10, 30], "lon": [-170, -150]}      # central Pacific, ~01:00 local at 12Z
+        at_12z = datetime(2026, 9, 20, 12, 0, tzinfo=timezone.utc)
+        self.assertFalse(ph.terminator_in(night_box, at_12z))
+        self.assertEqual(ph.fp_illum(night_box, at_12z), "night")
+        disk = self.cat["satellites"]["goes-19"]["sectors"]["full_disk"]["footprint"]
+        self.assertTrue(ph.terminator_in(disk, at_12z))
+
+    def test_audit_has_one_selected_per_filled_role(self):
+        p = ph.plan(NIGHT, self.cfg, self.cat, self.lessons, self.state)
+        for role, rows in p["audit"].items():
+            n_sel = sum(1 for r in rows if r["status"] == "selected")
+            self.assertLessEqual(n_sel, 1, role)
+            for r in rows: self.assertIn(r["status"], ("selected", "eligible", "ineligible")); self.assertTrue(r["reason"])
+
+    def test_exploration_ties_break_by_preference_not_alphabet(self):
+        p = ph.plan(DAY, self.cfg, self.cat, self.lessons, self.state)
+        rows = p["audit"]["exploration"]; sel = next(r for r in rows if r["status"] == "selected")
+        pref = {pk: i for i, (_, pk) in enumerate(ph.EXPLORE_PREFS)}
+        top = max(r.get("score", 0) for r in rows if r["status"] in ("selected", "eligible"))
+        tied = [r for r in rows if r["status"] in ("selected", "eligible") and r.get("score") == top]
+        self.assertEqual(min(pref[r["key"].split("/")[-1]] for r in tied), pref[sel["key"].split("/")[-1]])
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

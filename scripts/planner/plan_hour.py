@@ -50,13 +50,39 @@ def fp_corners(fp):
     c = fp_center(fp)
     return [c] if c else []
 
+def sample_points(fp):
+    """Sample the footprint: disk = center + rings at 40 and 70 deg; bbox = 3x3 grid; point = itself."""
+    if fp["type"] == "disk":
+        c = fp_center(fp)
+        if c is None: return []
+        lon0 = c[1]; pts = [c]
+        for r in (40.0, 70.0):
+            for k in range(8):
+                az = math.radians(45 * k); d = math.radians(r)
+                lat = math.degrees(math.asin(math.sin(d) * math.cos(az)))
+                lon = lon0 + math.degrees(math.atan2(math.sin(az) * math.sin(d), math.cos(d)))
+                pts.append((lat, ((lon + 180) % 360) - 180))
+        return pts
+    if fp["type"] == "bbox":
+        la0, la1 = fp["lat"]; lo0, lo1 = fp["lon"]
+        return [(la0 + (la1 - la0) * i / 2, lo0 + (lo1 - lo0) * j / 2) for i in range(3) for j in range(3)]
+    if fp["type"] == "point": return [(fp["lat"], fp["lon"])]
+    return []
+
+def illum_samples(fp, now):
+    return [solar_altitude(la, lo, now) for la, lo in sample_points(fp)]
+
 def fp_illum(fp, now):
-    """Illumination over the focus region: day/night if all sample points agree, else mixed."""
-    pts = fp_corners(fp)
-    if not pts: return "unknown"
-    states = {illum(la, lo, now)[0] for la, lo in pts}
-    if fp["type"] == "disk": return "mixed"          # a full disk always spans day and night
+    """Illumination over the region from sampled solar altitudes: day/twilight/night if uniform, else mixed."""
+    alts = illum_samples(fp, now)
+    if not alts: return "unknown"
+    states = {("day" if a > 6 else "twilight" if a > -6 else "night") for a in alts}
     return states.pop() if len(states) == 1 else "mixed"
+
+def terminator_in(fp, now):
+    """True only if the scene contains both sunlit (alt > 0) and dark (alt < -6) samples."""
+    alts = illum_samples(fp, now)
+    return bool(alts) and max(alts) > 0 and min(alts) < -6
 
 def covers(fp, lat, lon, margin_deg=8.0):
     if fp["type"] == "disk" and fp.get("center_lon") is not None:
@@ -91,60 +117,89 @@ def caption_from_product(cat, sk, pk, why, claim="measures", lesson=None):
 
 # ---------- candidate generation ----------
 def home_candidates(cat, cfg, state, now):
-    home = cfg["home"]; out = []
+    home = cfg["home"]; el, audit = [], []
     for sk, sat in cat["satellites"].items():
         for seck, sec in sat["sectors"].items():
-            fp = sec["footprint"]
-            if not covers(fp, home["lat"], home["lon"]): continue
-            if not product_ok(sat, seck, "geocolor", fp_illum(fp, now)): continue
-            detail = 2 if fp["type"] == "bbox" else 1                       # regional sector gives detail, disk gives context
-            key = f"{sk}/{seck}"
-            novelty = 0 if recently(state, "view", key, now, cfg["planner"]["family_cooldown_hours"]) else 2
-            out.append({"sk": sk, "seck": seck, "score": detail + novelty, "key": key, "fp": fp})
-    return sorted(out, key=lambda c: (-c["score"], c["key"]))
+            fp = sec["footprint"]; row = {"key": f"{sk}/{seck}", "title": f"{sat['title']} / {sec['title']}"}
+            if fp["type"] not in ("disk", "bbox") or fp_center(fp) is None:
+                row.update(status="ineligible", reason=("polar, no sub-satellite point" if fp["type"] == "disk" else f"footprint {fp['type']}")); audit.append(row); continue
+            if not covers(fp, home["lat"], home["lon"]):
+                row.update(status="ineligible", reason="does not cover home"); audit.append(row); continue
+            ri = fp_illum(fp, now)
+            if not product_ok(sat, seck, "geocolor", ri):
+                row.update(status="ineligible", reason="geocolor unavailable on sector"); audit.append(row); continue
+            detail = 2 if fp["type"] == "bbox" else 1
+            novelty = 0 if recently(state, "view", row["key"], now, cfg["planner"]["family_cooldown_hours"]) else 2
+            row.update(status="eligible", score=detail + novelty, reason=f"covers home; detail {detail} + novelty {novelty}; region {ri}")
+            audit.append(row); el.append({"sk": sk, "seck": seck, "score": detail + novelty, "key": row["key"], "fp": fp, "row": row})
+    el.sort(key=lambda c: (-c["score"], c["key"]))
+    return el, audit
 
 def lesson_candidates(cat, cfg, lessons, state, now, home_sk, home_seck):
+    el, audit = [], []
+    if not home_sk: return el, audit
     sat = cat["satellites"][home_sk]; fp = sat["sectors"][home_seck]["footprint"]
-    region_illum = fp_illum(fp, now); done = set(state.get("completed_lessons", [])); out = []
-    for lid, ls in lessons.items():
-        if recently(state, "lesson", lid, now, cfg["planner"]["lesson_cooldown_hours"]): continue
-        if any(pr not in done for pr in ls.get("prerequisites", [])): continue
+    region_illum = fp_illum(fp, now); term = terminator_in(fp, now)
+    done = set(state.get("completed_lessons", []))
+    for lid, ls in sorted(lessons.items()):
+        row = {"key": lid, "title": ls["title"], "level": ls["level"]}
+        if recently(state, "lesson", lid, now, cfg["planner"]["lesson_cooldown_hours"]):
+            row.update(status="ineligible", reason="shown within cooldown"); audit.append(row); continue
+        missing = [pr for pr in ls.get("prerequisites", []) if pr not in done]
+        if missing:
+            row.update(status="ineligible", reason=f"prerequisites not completed: {missing}"); audit.append(row); continue
         req = ls["constraints"].get("illumination", "any")
-        if req != "any" and region_illum not in (req, "mixed"): continue
-        if "terminator" in ls.get("requires", []) and region_illum != "mixed": continue
-        if not all(product_ok(sat, home_seck, o["product"], region_illum) for o in ls["observations"]): continue
-        out.append(ls)
-    return sorted(out, key=lambda l: (l["level"], l["lesson_id"]))
+        if req != "any" and region_illum not in (req, "mixed"):
+            row.update(status="ineligible", reason=f"needs {req}, region is {region_illum}"); audit.append(row); continue
+        if "terminator" in ls.get("requires", []) and not term:
+            row.update(status="ineligible", reason=f"requires terminator; sampled scene is {region_illum} with none present"); audit.append(row); continue
+        bad = [o["product"] for o in ls["observations"] if not product_ok(sat, home_seck, o["product"], region_illum)]
+        if bad:
+            row.update(status="ineligible", reason=f"products unavailable or daytime-only in {region_illum}: {bad}"); audit.append(row); continue
+        row.update(status="eligible", reason=f"prereqs met; region {region_illum}; terminator {'present' if term else 'absent'}" + (" (verified)" if "terminator" in ls.get("requires", []) else ""))
+        audit.append(row); el.append(ls)
+    el.sort(key=lambda l: (l["level"], l["lesson_id"]))
+    return el, audit
 
 def event_candidates(cat, cfg, state, now):
-    """Mesoscale sectors are eligible only when a time-specific position is known. None are resolved yet."""
-    known = state.get("meso_positions", {})
-    out = []
+    """Mesoscale sectors are eligible only when a time-specific position is known."""
+    known = state.get("meso_positions", {}); el, audit = [], []
     for sk, sat in cat["satellites"].items():
         for seck, sec in sat["sectors"].items():
             if sec["footprint"]["type"] != "roaming": continue
-            pos = known.get(f"{sk}/{seck}")
-            if not pos: continue
-            out.append({"sk": sk, "seck": seck, "fp": pos, "key": f"{sk}/{seck}"})
-    return out
+            row = {"key": f"{sk}/{seck}", "title": f"{sat['title']} / {sec['title']}"}
+            pos = known.get(row["key"])
+            if not pos:
+                row.update(status="ineligible", reason="position unknown this cycle"); audit.append(row); continue
+            row.update(status="eligible", reason=f"position resolved: {pos}"); audit.append(row)
+            el.append({"sk": sk, "seck": seck, "fp": pos, "key": row["key"], "row": row})
+    return el, audit
 
 EXPLORE_PREFS = [("water_vapor", "band_08"), ("rgb_composite", "rgb_air_mass"), ("longwave_ir", "band_13"),
                  ("rgb_composite", "awips_dust"), ("true_color_blend", "geocolor")]
 
 def exploration_candidates(cat, cfg, state, now, exclude_sat):
-    out = []; cool = cfg["planner"]["family_cooldown_hours"]
+    el, audit = [], []; cool = cfg["planner"]["family_cooldown_hours"]
     for sk, sat in cat["satellites"].items():
-        if sk == exclude_sat: continue
         for seck, sec in sat["sectors"].items():
             fp = sec["footprint"]
-            if fp["type"] not in ("disk", "bbox") or fp_center(fp) is None: continue
+            if fp["type"] not in ("disk", "bbox") or fp_center(fp) is None:
+                audit.append({"key": f"{sk}/{seck}", "status": "ineligible", "reason": ("polar, no sub-satellite point" if fp["type"] == "disk" else f"footprint {fp['type']}")}); continue
+            if sk == exclude_sat:
+                audit.append({"key": f"{sk}/{seck}", "status": "ineligible", "reason": "home satellite"}); continue
             ri = fp_illum(fp, now)
             for fam, pk in EXPLORE_PREFS:
-                if not product_ok(sat, seck, pk, "day" if ri == "mixed" else ri): continue
-                key = f"{sk}/{seck}/{pk}"
+                key = f"{sk}/{seck}/{pk}"; row = {"key": key, "title": f"{sat['title']} / {sec['title']} / {sat['products'].get(pk, {}).get('title', pk)}"}
+                if pk not in sat["products"] or pk not in sec["available_products"]:
+                    row.update(status="ineligible", reason="product not offered on sector"); audit.append(row); continue
+                if sat["products"][pk]["daytime_only"] and ri != "day":
+                    row.update(status="ineligible", reason=f"daytime-only, region is {ri}"); audit.append(row); continue
                 score = (0 if recently(state, "family", fam, now, cool) else 2) + (0 if recently(state, "satellite", sk, now, cool) else 1) + (1 if ri == "day" else 0)
-                out.append({"sk": sk, "seck": seck, "pk": pk, "fam": fam, "illum": ri, "score": score, "key": key, "fp": fp})
-    return sorted(out, key=lambda c: (-c["score"], c["key"]))
+                row.update(status="eligible", score=score, reason=f"region {ri}; family novelty {0 if recently(state, 'family', fam, now, cool) else 2}; satellite novelty {0 if recently(state, 'satellite', sk, now, cool) else 1}; daylight {1 if ri == 'day' else 0}")
+                audit.append(row); el.append({"sk": sk, "seck": seck, "pk": pk, "fam": fam, "illum": ri, "score": score, "key": key, "fp": fp, "row": row})
+    pref = {pk: i for i, (_, pk) in enumerate(EXPLORE_PREFS)}
+    el.sort(key=lambda c: (-c["score"], pref[c["pk"]], c["key"]))
+    return el, audit
 
 # ---------- budget ----------
 def reconcile(items, hour_minutes, min_item):
@@ -165,9 +220,9 @@ def plan(now, cfg, cat, lessons, state):
     h_state, h_alt = illum(home["lat"], home["lon"], now)
     home_focus = {"type": "point", "lat": home["lat"], "lon": home["lon"], "radius_km": 1500}
 
-    hc = home_candidates(cat, cfg, state, now)
+    hc, a_home = home_candidates(cat, cfg, state, now)
     if hc:
-        c = hc[0]; sat = cat["satellites"][c["sk"]]
+        c = hc[0]; c["row"]["status"] = "selected"; sat = cat["satellites"][c["sk"]]
         items.append({"role": "home", "_w": b["home"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], "geocolor", 60, 10),
             "reason": f"{sat['title']} / {sat['sectors'][c['seck']]['title']} covers {home['label']} ({'regional detail' if c['fp']['type']=='bbox' else 'hemispheric context'}); "
                       f"home is in {h_state} (sun {h_alt} deg); {len(hc)} covering candidates, this one scored highest on detail+novelty.",
@@ -177,18 +232,18 @@ def plan(now, cfg, cat, lessons, state):
     else:
         unfilled.append("home: no sector covers home"); home_sk = home_seck = None
 
-    lc = lesson_candidates(cat, cfg, lessons, state, now, home_sk, home_seck) if home_sk else []
+    lc, a_lesson = lesson_candidates(cat, cfg, lessons, state, now, home_sk, home_seck)
     if lc and len(lc[0]["observations"]) == 1 and items and items[0]["role"] == "home" \
             and lc[0]["observations"][0]["product"] == "geocolor":
         # single-observation lesson on the home product: annotate the home view instead of duplicating it
-        ls = lc[0]; h = items[0]
+        ls = lc[0]; h = items[0]; [r.update(status="selected") for r in a_lesson if r["key"] == ls["lesson_id"]]
         h["_w"] += b["education"]; h["lesson_id"] = ls["lesson_id"]; h["group_id"] = f"lesson:{ls['lesson_id']}"
         h["reason"] += f" Carries lesson '{ls['title']}' (level {ls['level']}) as its annotation rather than a separate slot."
         h["caption"] = {"headline": ls["title"], "body": ls["narration"].get("A", ls["narration"]["intro"]),
                         "why_now": "Home view doubles as the level-1 lesson.", "claim_level": ls["claim_level"],
                         "sources": ls["sources"], "lesson_id": ls["lesson_id"]}
     elif lc:
-        ls = lc[0]; gid = f"lesson:{ls['lesson_id']}"
+        ls = lc[0]; gid = f"lesson:{ls['lesson_id']}"; [r.update(status="selected") for r in a_lesson if r["key"] == ls["lesson_id"]]
         for o in ls["observations"]:
             items.append({"role": "education", "_w": b["education"] / len(ls["observations"]),
                 "observation_spec": spec(cat, cfg, home_sk, home_seck, o["product"], 60, 10),
@@ -201,9 +256,9 @@ def plan(now, cfg, cat, lessons, state):
     else:
         unfilled.append("education: no eligible lesson (prerequisites, cooldown, illumination, or products)")
 
-    ec = event_candidates(cat, cfg, state, now)
+    ec, a_event = event_candidates(cat, cfg, state, now)
     if ec:
-        c = ec[0]
+        c = ec[0]; c["row"]["status"] = "selected"
         items.append({"role": "event", "_w": b["events"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], "geocolor", 60, 1),
             "reason": f"Mesoscale sector with a resolved position at {c['fp']}; attention signal from forecasters, not a confirmed event.",
             "lesson_id": None, "focus": c["fp"], "statics_policy": "hold_previous", "group_id": None, "sync_policy": None,
@@ -211,9 +266,9 @@ def plan(now, cfg, cat, lessons, state):
     else:
         unfilled.append("event: no mesoscale sector with a known position; share redistributed")
 
-    xc = exploration_candidates(cat, cfg, state, now, home_sk)
+    xc, a_exp = exploration_candidates(cat, cfg, state, now, home_sk)
     if xc:
-        c = xc[0]; sat = cat["satellites"][c["sk"]]
+        c = xc[0]; c["row"]["status"] = "selected"; sat = cat["satellites"][c["sk"]]
         items.append({"role": "exploration", "_w": b["exploration"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], c["pk"], 60, 10),
             "reason": f"{sat['title']} / {sat['sectors'][c['seck']]['title']} in {c['illum']}; family '{c['fam']}' and this satellite not shown within cooldown; {len(xc)} candidates ranked by novelty then daylight.",
             "lesson_id": None, "focus": c["fp"], "statics_policy": "contrast", "group_id": None, "sync_policy": None,
@@ -225,7 +280,8 @@ def plan(now, cfg, cat, lessons, state):
     local = now.astimezone()
     return {"proposal_id": local.strftime("%Y-%m-%dT%H"), "generated_at_local": local.isoformat(timespec="seconds"),
             "now_utc": now.isoformat(), "home": home, "budget": b, "items": items,
-            "held_from_previous": [], "unfilled": unfilled, "status": "dry-run"}
+            "held_from_previous": [], "unfilled": unfilled, "status": "dry-run",
+            "audit": {"home": a_home, "lesson": a_lesson, "event": a_event, "exploration": a_exp}}
 
 def render_md(prop):
     lines = [f"# Satellite program {prop['proposal_id']}  ({prop['status']})", f"Home: {prop['home']['label']}   now_utc: {prop['now_utc']}", ""]
@@ -237,6 +293,16 @@ def render_md(prop):
         if c: lines.append(f"Caption [{c.get('claim_level','')}]: {c.get('headline','')}  ({c.get('why_now','')})")
         lines.append("")
     if prop["unfilled"]: lines += ["Unfilled:"] + [f"  - {u}" for u in prop["unfilled"]]
+    lines += ["", "## Audit"]
+    for role, rows in prop.get("audit", {}).items():
+        sel = [r for r in rows if r["status"] == "selected"]; elig = [r for r in rows if r["status"] == "eligible"]
+        inel = [r for r in rows if r["status"] == "ineligible"]
+        lines.append(f"### {role}: {len(sel)} selected, {len(elig)} eligible not chosen, {len(inel)} ineligible")
+        for r in sel: lines.append(f"  SELECTED  {r['key']}  score={r.get('score','')}  {r['reason']}")
+        for r in sorted(elig, key=lambda r: -r.get("score", 0))[:6]: lines.append(f"  eligible  {r['key']}  score={r.get('score','')}  {r['reason']}")
+        reasons = {}
+        for r in inel: reasons[r["reason"]] = reasons.get(r["reason"], 0) + 1
+        for why, n in sorted(reasons.items(), key=lambda kv: -kv[1]): lines.append(f"  ineligible x{n}: {why}")
     return "\n".join(lines)
 
 def main():
@@ -258,6 +324,7 @@ def main():
         (ROOT / "config" / "views_config.proposed.json").write_text(json.dumps(views, indent=2), encoding="utf-8")
         prop["status"] = "staged"
     (out / f"{prop['proposal_id']}.json").write_text(json.dumps(prop, indent=2), encoding="utf-8")
+    (out / "latest.json").write_text(json.dumps(prop, indent=2), encoding="utf-8")
     (out / "latest.md").write_text(render_md(prop), encoding="utf-8")
     print(render_md(prop))
     print("[STAGED] config/views_config.proposed.json written; production views_config untouched" if a.apply else "[DRY-RUN] no state written, no config touched")
