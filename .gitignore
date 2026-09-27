@@ -60,3 +60,9 @@ wallpapers/display_state.json
 wallpapers/*.prepared.txt
 wallpapers/*.mp4
 logs/janitor_*.txt
+wallpapers/program/
+proposals/prepared/
+config/views_config.proposed.json
+config/program.enabled
+proposals/*.json
+proposals/latest.md
