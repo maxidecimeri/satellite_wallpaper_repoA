@@ -18,6 +18,8 @@ def load_inputs(state_path=None):
     lessons = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in (ROOT / "config" / "lessons").glob("*.json")}
     sp = Path(state_path) if state_path else ROOT / "config" / "planner_state.json"
     state = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {"displayed": [], "completed_lessons": []}
+    fh = ROOT / "config" / "fetch_health.json"  # written by prepare_program
+    state.setdefault("fetch_failures", json.loads(fh.read_text(encoding="utf-8")).get("failures", []) if fh.exists() else [])
     return cfg, cat, lessons, state
 
 # ---------- solar / geometry ----------
@@ -92,6 +94,10 @@ def covers(fp, lat, lon, margin_deg=8.0):
     return False
 
 # ---------- helpers ----------
+def failed_recently(state, key, now, hours=24):
+    cutoff = now - timedelta(hours=hours)
+    return any(f["key"] == key and datetime.fromisoformat(f["at"]) > cutoff for f in state.get("fetch_failures", []))
+
 def recently(state, kind, key, now, hours):
     cutoff = now - timedelta(hours=hours)
     return any(s["kind"] == kind and s["key"] == key and datetime.fromisoformat(s["at"]) > cutoff for s in state.get("displayed", []))
@@ -194,6 +200,11 @@ def exploration_candidates(cat, cfg, state, now, exclude_sat):
                     row.update(status="ineligible", reason="product not offered on sector"); audit.append(row); continue
                 if sat["products"][pk]["daytime_only"] and ri != "day":
                     row.update(status="ineligible", reason=f"daytime-only, region is {ri}"); audit.append(row); continue
+                _sk, _seck, _pk = row["key"].split("/")
+                if "hourly" in cat["satellites"][_sk]["products"].get(_pk, {}).get("title", "").lower():
+                    row.update(status="ineligible", reason="hourly product; 10-min 60-frame window unsupported"); audit.append(row); continue
+                if failed_recently(state, row["key"], now):
+                    row.update(status="ineligible", reason="fetch failed within 24h"); audit.append(row); continue
                 score = (0 if recently(state, "family", fam, now, cool) else 2) + (0 if recently(state, "satellite", sk, now, cool) else 1) + (1 if ri == "day" else 0)
                 row.update(status="eligible", score=score, reason=f"region {ri}; family novelty {0 if recently(state, 'family', fam, now, cool) else 2}; satellite novelty {0 if recently(state, 'satellite', sk, now, cool) else 1}; daylight {1 if ri == 'day' else 0}")
                 audit.append(row); el.append({"sk": sk, "seck": seck, "pk": pk, "fam": fam, "illum": ri, "score": score, "key": key, "fp": fp, "row": row})

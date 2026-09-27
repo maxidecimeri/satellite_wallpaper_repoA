@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "planner")); sys.path.insert(0, str(ROOT))
 from observation_from_manifest import build_observation, newest_sequence
 sys.path.insert(0, str(ROOT / "scripts" / "render"))
-from slots import CANVAS_VF, place, program_lock
+from slots import CANVAS_VF, atomic_write, load_state, place, program_lock
 CFG = json.loads((ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
 OUT = ROOT / "wallpapers" / "program"; OUT.mkdir(parents=True, exist_ok=True)
 PREP = ROOT / "proposals" / "prepared"; PREP.mkdir(parents=True, exist_ok=True)
@@ -84,6 +84,26 @@ def main():
                    reason="Return to the anchor after the excursions.")
 
         prepared.append(ret)
+
+    # fetch health: remember fetch failures so the planner stops re-picking them (read in plan_hour.load_inputs)
+
+    fh_path = ROOT / "config" / "fetch_health.json"; fh = load_state(fh_path); fails = fh.setdefault("failures", [])
+
+    now_utc = datetime.now().astimezone().astimezone(__import__("datetime").timezone.utc)
+
+    for r in prepared:
+
+        if r["status"] == "unavailable" and r["prepare"].get("cause") == "no sequence fetched this cycle":
+
+            sp = r["observation_spec"]
+
+            fails.append({"key": f'{sp["satellite"]}/{sp["sector"]}/{sp["product"]}', "view_key": sp["view_key"],
+
+                          "at": now_utc.isoformat(timespec="seconds"), "reason": r["prepare"]["cause"], "proposal_id": prop["proposal_id"]})
+
+    fh["failures"] = [f for f in fails if (now_utc - datetime.fromisoformat(f["at"])).days < 7]
+
+    atomic_write(fh_path, json.dumps(fh, indent=2))
 
     out = {"proposal_id": prop["proposal_id"], "prepared_at_local": datetime.now().astimezone().isoformat(timespec="seconds"),
            "home": prop["home"], "items": prepared, "status": "prepared"}
