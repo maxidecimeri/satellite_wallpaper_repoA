@@ -57,5 +57,6 @@ wallpapers/*.b.mp4
 wallpapers/*.tmp.mp4
 wallpapers/*.part
 wallpapers/display_state.json
-wallpapers/*.prepared.txtwallpapers/*.mp4
+wallpapers/*.prepared.txt
+wallpapers/*.mp4
 logs/janitor_*.txt
