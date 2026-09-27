@@ -28,8 +28,8 @@ def newest_sequence(view_key, not_before_local=None):
     vdir = SEQ / view_key
     if not vdir.exists(): return None
     dirs = sorted(d.name for d in vdir.iterdir() if d.is_dir() and d.name != "staging" and (vdir / d.name / "manifest.json").exists())
-    if not_before_local is not None:
-        dirs = [d for d in dirs if datetime.strptime(d, "%Y-%m-%d_%H-%M-%S") >= not_before_local]
+    if not_before_local is not None:  # folder name = first frame UTC; fetched-when = manifest mtime
+        dirs = [d for d in dirs if datetime.fromtimestamp((vdir / d / "manifest.json").stat().st_mtime) >= not_before_local]
     return dirs[-1] if dirs else None
 
 def build_observation(view_key, ts):

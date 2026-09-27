@@ -40,14 +40,14 @@ def main():
         vk = it["observation_spec"]["view_key"]; rec = dict(it); rec["prepare"] = {}
         ts = newest_sequence(vk, not_before_local=cycle_start)
         if not ts:
-            rec["status"] = "unavailable"; rec["prepare"]["reason"] = "no sequence fetched this cycle"; prepared.append(rec); continue
+            rec["status"] = "unavailable"; rec["prepare"]["reason"] = rec["prepare"]["cause"] = "no sequence fetched this cycle"; prepared.append(rec); continue
         obs = build_observation(vk, ts)
         if not obs["acquired"]["frame_times_utc"]:
-            rec["status"] = "unavailable"; rec["prepare"]["reason"] = "frame timestamps unparseable"; prepared.append(rec); continue
+            rec["status"] = "unavailable"; rec["prepare"]["reason"] = rec["prepare"]["cause"] = "frame timestamps unparseable"; prepared.append(rec); continue
         fps = float(CFG.get("views", {}).get(it["observation_spec"]["product"], {}).get("fps", fps_default))
         mp4, err = render(vk, obs["sequence_dir"], fps)
         if not mp4:
-            rec["status"] = "unavailable"; rec["prepare"]["reason"] = f"render failed: {err}"; prepared.append(rec); continue
+            rec["status"] = "unavailable"; rec["prepare"]["reason"] = rec["prepare"]["cause"] = f"render failed: {err}"; prepared.append(rec); continue
         rec["status"] = "prepared"
         rec["prepare"] = {"sequence_dir": obs["sequence_dir"], "observation": str(Path(obs["sequence_dir"]) / "observation.json"),
                           "acquired_start_utc": obs["acquired"]["start_utc"], "acquired_end_utc": obs["acquired"]["end_utc"],
@@ -78,7 +78,7 @@ def main():
     for r in prepared:
         pr = r["prepare"]
         print(f"[{r['status'].upper():11}] {r['role']:12} {r['observation_spec']['view_key']}  " +
-              (f"frames={pr['frames']} {pr['acquired_start_utc']}..{pr['acquired_end_utc']} mp4={Path(pr['mp4']).name}" if r["status"] == "prepared" else pr.get("reason", "")))
+              (f"frames={pr['frames']} {pr['acquired_start_utc']}..{pr['acquired_end_utc']} mp4={Path(pr['mp4']).name}" if r["status"] == "prepared" else (pr.get("reason", "") + (f"  [cause: {pr['cause']}]" if pr.get("cause") and pr.get("cause") != pr.get("reason") else ""))))
     n = sum(1 for r in prepared if r["status"] == "prepared")
     print(f"[DONE] {n}/{len(prepared)} prepared -> proposals/prepared/{prop['proposal_id']}.json")
     return 0 if n else 1
