@@ -73,6 +73,18 @@ def main():
                 m["prepare"]["group_sync"] = {"overlap_fraction": round(overlap / shortest, 3) if shortest else 0, "ok": ok}
                 if not ok: m["status"] = "unavailable"; m["prepare"]["reason"] = f"group {gid}: intervals not synchronized"
 
+    # editorial return-to-anchor: planner asks, prepare expands (one fetch, one render, two segments)
+
+    for r in [r for r in prepared if r.get("return_minutes")]:
+
+        ret = json.loads(json.dumps(r)); ret.pop("return_minutes", None)
+
+        ret.update(role=r["role"] + "_return", duration_min=r["return_minutes"], lesson_id=None, group_id=None,
+
+                   reason="Return to the anchor after the excursions.")
+
+        prepared.append(ret)
+
     out = {"proposal_id": prop["proposal_id"], "prepared_at_local": datetime.now().astimezone().isoformat(timespec="seconds"),
            "home": prop["home"], "items": prepared, "status": "prepared"}
     (PREP / f"{prop['proposal_id']}.json").write_text(json.dumps(out, indent=2), encoding="utf-8")

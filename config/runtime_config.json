@@ -57,6 +57,11 @@
     "hour_minutes": 60,
     "min_item_minutes": 10,
     "lesson_cooldown_hours": 24,
-    "family_cooldown_hours": 6
+    "family_cooldown_hours": 6,
+    "anchor": {
+      "satellite": "goes-19",
+      "sector": "full_disk",
+      "product": "geocolor"
+    }
   }
 }

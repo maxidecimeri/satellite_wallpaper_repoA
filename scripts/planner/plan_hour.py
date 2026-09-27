@@ -222,10 +222,10 @@ def plan(now, cfg, cat, lessons, state):
 
     hc, a_home = home_candidates(cat, cfg, state, now)
     if hc:
-        c = hc[0]; c["row"]["status"] = "selected"; sat = cat["satellites"][c["sk"]]
+        anchor = PL.get("anchor"); akey = f"{anchor['satellite']}/{anchor['sector']}" if anchor else None; c = next((x for x in hc if x["key"] == akey), hc[0]); c["row"]["status"] = "selected"; sat = cat["satellites"][c["sk"]]; unfilled.append(f"anchor: {akey} not eligible this hour; best covering view used") if (akey and c["key"] != akey) else None
         items.append({"role": "home", "_w": b["home"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], "geocolor", 60, 10),
             "reason": f"{sat['title']} / {sat['sectors'][c['seck']]['title']} covers {home['label']} ({'regional detail' if c['fp']['type']=='bbox' else 'hemispheric context'}); "
-                      f"home is in {h_state} (sun {h_alt} deg); {len(hc)} covering candidates, this one scored highest on detail+novelty.",
+                      f"home is in {h_state} (sun {h_alt} deg); {len(hc)} covering candidates; {'anchor view, the program returns here after excursions' if c['key'] == akey else 'this one scored highest on detail+novelty'}.",
             "lesson_id": None, "focus": home_focus, "statics_policy": "focus", "group_id": None, "sync_policy": None,
             "caption": caption_from_product(cat, c["sk"], "geocolor", f"Home view over {home['label']}.")})
         home_sk, home_seck = c["sk"], c["seck"]
@@ -277,6 +277,10 @@ def plan(now, cfg, cat, lessons, state):
         unfilled.append("exploration: no eligible candidate")
 
     items = reconcile(items, PL["hour_minutes"], PL["min_item_minutes"])
+    if PL.get("anchor") and len(items) > 1 and items[0]["role"] == "home":
+        h = items[0]; first = max(PL["min_item_minutes"], h["duration_min"] // 2); back = h["duration_min"] - first
+        if back >= PL["min_item_minutes"]:
+            h["duration_min"] = first; h["return_minutes"] = back  # prepare expands this into a home_return segment
     local = now.astimezone()
     return {"proposal_id": local.strftime("%Y-%m-%dT%H"), "generated_at_local": local.isoformat(timespec="seconds"),
             "now_utc": now.isoformat(), "home": home, "budget": b, "items": items,

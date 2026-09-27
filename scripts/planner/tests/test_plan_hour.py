@@ -24,7 +24,7 @@ class PlanHourTests(unittest.TestCase):
     def test_budget_fills_hour_exactly(self):
         for now in (NIGHT, DAY):
             p = ph.plan(now, self.cfg, self.cat, self.lessons, self.state)
-            self.assertEqual(sum(i["duration_min"] for i in p["items"]), self.cfg["planner"]["hour_minutes"])
+            self.assertEqual(sum(i["duration_min"] + i.get("return_minutes", 0) for i in p["items"]), self.cfg["planner"]["hour_minutes"])
             for i in p["items"]:
                 self.assertGreaterEqual(i["duration_min"], self.cfg["planner"]["min_item_minutes"])
 
@@ -74,7 +74,7 @@ class PlanHourTests(unittest.TestCase):
         cfg = copy.deepcopy(self.cfg); cfg["home"] = {"lat": -85.0, "lon": 0.0, "label": "Antarctic plateau"}
         p = ph.plan(DAY, cfg, self.cat, self.lessons, self.state)
         self.assertTrue(any(u.startswith("home") for u in p["unfilled"]))
-        self.assertEqual(sum(i["duration_min"] for i in p["items"]), cfg["planner"]["hour_minutes"])
+        self.assertEqual(sum(i["duration_min"] + i.get("return_minutes", 0) for i in p["items"]), cfg["planner"]["hour_minutes"])
 
     def test_no_duplicate_observations(self):
         for now in (NIGHT, DAY):
