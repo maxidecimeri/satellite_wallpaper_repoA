@@ -8,6 +8,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "planner")); sys.path.insert(0, str(ROOT))
 from observation_from_manifest import build_observation, newest_sequence
+sys.path.insert(0, str(ROOT / "scripts" / "render"))
+from slots import CANVAS_VF, place
 CFG = json.loads((ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
 OUT = ROOT / "wallpapers" / "program"; OUT.mkdir(parents=True, exist_ok=True)
 PREP = ROOT / "proposals" / "prepared"; PREP.mkdir(parents=True, exist_ok=True)
@@ -24,11 +26,11 @@ def render(view_key, seq_dir, fps):
         lst = OUT / f"{view_key}.frames.txt"
         lst.write_text("".join(f"file '{f.as_posix()}'\n" for f in frames), encoding="utf-8")
         cmd = ["ffmpeg", "-y", "-r", str(fps), "-f", "concat", "-safe", "0", "-i", str(lst)]
-    cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-movflags", "+faststart", str(tmp)]
+    cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-vf", CANVAS_VF, "-movflags", "+faststart", str(tmp)]
     r = subprocess.run(cmd, capture_output=True, text=True)
     if r.returncode != 0: return None, r.stderr[-300:]
-    try: os.replace(tmp, out)
-    except PermissionError: return None, "target locked by player"
+    try: out = place(view_key, tmp, OUT, OUT / "display_state.json")
+    except PermissionError: return None, "both slots locked by player"
     return out, None
 
 def main():
