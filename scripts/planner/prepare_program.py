@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "planner")); sys.path.insert(0, str(ROOT))
 from observation_from_manifest import build_observation, newest_sequence
 sys.path.insert(0, str(ROOT / "scripts" / "render"))
-from slots import CANVAS_VF, place
+from slots import CANVAS_VF, place, program_lock
 CFG = json.loads((ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
 OUT = ROOT / "wallpapers" / "program"; OUT.mkdir(parents=True, exist_ok=True)
 PREP = ROOT / "proposals" / "prepared"; PREP.mkdir(parents=True, exist_ok=True)
@@ -86,4 +86,7 @@ def main():
     return 0 if n else 1
 
 if __name__ == "__main__":
-    sys.exit(main())
+    with program_lock(OUT / ".program.lock", "prepare", wait_s=120) as held:
+        if not held:
+            print("[SKIP] program lock held by display tick for 120s; not preparing this cycle"); sys.exit(1)
+        sys.exit(main())

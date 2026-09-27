@@ -1,6 +1,8 @@
-"""A/B slot placement and the portrait canvas, for any render Wallpaper Engine may play."""
+"""A/B slot placement, the portrait canvas, and the program lock, for any render Wallpaper Engine may play."""
 import json
 import os
+import time
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -20,6 +22,36 @@ def load_state(path):
         return {}
     except json.JSONDecodeError:
         print(f"[WARN] {Path(path).name} unreadable; treating as empty"); return {}
+
+@contextmanager
+def program_lock(lock_path, owner, wait_s=0, stale_s=900):
+    """Exclusive lock around program read-modify-write. Yields True if held, False if not acquired in wait_s.
+    Atomic writes stop torn files; this stops lost updates between prepare (prepared) and tick (displayed)."""
+    lock_path = Path(lock_path); deadline = time.time() + wait_s
+    while True:
+        try:
+            fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.write(fd, f"{owner} pid={os.getpid()} at={datetime.now().isoformat(timespec='seconds')}".encode())
+            os.close(fd)
+            break
+        except FileExistsError:
+            try:
+                age = time.time() - lock_path.stat().st_mtime
+            except FileNotFoundError:
+                continue
+            if age > stale_s:  # holder crashed; break it
+                try: lock_path.unlink()
+                except FileNotFoundError: pass
+                continue
+            if time.time() >= deadline:
+                yield False
+                return
+            time.sleep(1)
+    try:
+        yield True
+    finally:
+        try: lock_path.unlink()
+        except FileNotFoundError: pass
 
 def place(view, tmp, out_dir, state_path):
     """Move a finished render into the slot the player is not displaying; record it as prepared only."""

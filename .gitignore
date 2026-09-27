@@ -66,3 +66,7 @@ config/views_config.proposed.json
 config/program.enabled
 proposals/*.json
 proposals/latest.md
+config/scheduler.enabled
+config/planner_state.json
+wallpapers/live_focus.json
+logs/display.log
