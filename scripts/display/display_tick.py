@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / "scripts" / "render"))
 from slots import atomic_write, load_state, program_lock
+sys.path.insert(0, str(ROOT / "scripts" / "display"))
+from surfaces import load_surfaces, allocate, surface
 
 FLAG = ROOT / "config" / "scheduler.enabled"
 PREPARED = ROOT / "proposals" / "prepared" / "latest.json"
@@ -32,7 +34,14 @@ LIVE_FOCUS = ROOT / "wallpapers" / "live_focus.json"
 LOG = ROOT / "logs" / "display.log"
 WE_EXE = r"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe"
 WE_CONFIG = Path(r"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\config.json")
-MONITOR = 2
+def satellite_surface():
+    """Which surface carries the satellite role this tick, and its WE monitor number (executor detail)."""
+    inv = load_surfaces()
+    plan = allocate({"layout": "one_satellite", "satellite": {}}, inv)
+    sid = next(a["surface"] for a in plan if a["role"] == "satellite")
+    mon = surface(inv, sid)["we_monitor"]
+    if mon is None: raise RuntimeError(f"surface {sid} has no Wallpaper Engine monitor number")
+    return sid, mon
 STALE_MIN = 90
 CONFIRM_TIMEOUT = 30
 HISTORY_DAYS = 7
@@ -52,7 +61,7 @@ def slot_of(p):
     n = norm(p)
     return "a" if n.endswith(".a.mp4") else "b" if n.endswith(".b.mp4") else "legacy"
 
-def we_showing():
+def we_showing(monitor):
     try:
         cfg = json.loads(WE_CONFIG.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
@@ -61,7 +70,7 @@ def we_showing():
     def walk(n):
         if isinstance(n, dict):
             sw = n.get("selectedwallpapers")
-            m = sw.get(f"Monitor{MONITOR}") if isinstance(sw, dict) else None
+            m = sw.get(f"Monitor{monitor}") if isinstance(sw, dict) else None
             if isinstance(m, dict) and "file" in m:
                 found.append(m["file"])
             for v in n.values(): walk(v)
@@ -141,11 +150,11 @@ def maybe_complete(item, prep, now, dry):
     atomic_write(PLANNER_STATE, json.dumps(ps, indent=2))
     log(f"[COMPLETED] lesson {lid} after {seen:.0f} min on screen")
 
-def switch(target):
-    subprocess.run([WE_EXE, "-control", "openWallpaper", "-file", str(target), "-monitor", str(MONITOR)], capture_output=True)
+def switch(target, monitor):
+    subprocess.run([WE_EXE, "-control", "openWallpaper", "-file", str(target), "-monitor", str(monitor)], capture_output=True)
     deadline = time.time() + CONFIRM_TIMEOUT
     while True:
-        seen = we_showing()
+        seen = we_showing(monitor)
         if any(norm(f) == norm(target) for f in seen):
             return True, seen
         if time.time() >= deadline:
@@ -153,7 +162,8 @@ def switch(target):
         time.sleep(2)
 
 def tick(now, dry):
-    showing = we_showing(); current = showing[0] if showing else None
+    sid, mon = satellite_surface()
+    showing = we_showing(mon); current = showing[0] if showing else None
     try:
         prep = json.loads(PREPARED.read_text(encoding="utf-8"))
         age = (now - datetime.fromisoformat(prep["prepared_at_local"])).total_seconds() / 60
@@ -181,7 +191,7 @@ def tick(now, dry):
         log(f"[{'PLAN' if dry else 'SWITCH'}] {label} -> {Path(mp4).name}")
         if dry:
             return 0
-        ok, seen = switch(mp4)
+        ok, seen = switch(mp4, mon)
         if not ok:
             log(f"[UNCONFIRMED] WE not showing {Path(mp4).name} after {CONFIRM_TIMEOUT}s; observed {seen}; nothing recorded")
             return 1
@@ -198,7 +208,7 @@ def tick(now, dry):
     log(f"[{'PLAN' if dry else 'SWITCH'}] {label} -> {Path(target).name}")
     if dry:
         return 0
-    ok, seen = switch(target)
+    ok, seen = switch(target, mon)
     if not ok:
         log(f"[UNCONFIRMED] WE not showing {Path(target).name} after {CONFIRM_TIMEOUT}s; observed {seen}; nothing recorded")
         return 1

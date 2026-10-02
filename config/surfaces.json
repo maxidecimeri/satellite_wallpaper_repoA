@@ -1,0 +1,29 @@
+{
+  "surfaces": [
+    {
+      "id": "screen-1",
+      "device": "\\\\.\\DISPLAY1",
+      "width": 1920,
+      "height": 1080,
+      "we_monitor": null,
+      "note": "WE monitor number unknown; not a satellite target yet"
+    },
+    {
+      "id": "screen-2",
+      "device": "\\\\.\\DISPLAY2",
+      "width": 1920,
+      "height": 1080,
+      "we_monitor": null,
+      "note": "WE monitor number unknown; not a satellite target yet"
+    },
+    {
+      "id": "screen-3",
+      "device": "\\\\.\\DISPLAY3",
+      "width": 1080,
+      "height": 1920,
+      "we_monitor": 2,
+      "note": "WE monitor 2, verified"
+    }
+  ],
+  "satellite_surface": "screen-3"
+}
