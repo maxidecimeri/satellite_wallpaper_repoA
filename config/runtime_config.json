@@ -62,6 +62,36 @@
       "satellite": "goes-19",
       "sector": "full_disk",
       "product": "geocolor"
+    },
+    "regions": [
+      {
+        "name": "west_coast_epac",
+        "lon_min": -180,
+        "lon_max": -110
+      },
+      {
+        "name": "atlantic_americas",
+        "lon_min": -110,
+        "lon_max": -30
+      },
+      {
+        "name": "europe_africa",
+        "lon_min": -30,
+        "lon_max": 42
+      },
+      {
+        "name": "indian_ocean",
+        "lon_min": 42,
+        "lon_max": 100
+      },
+      {
+        "name": "east_asia_wpac",
+        "lon_min": 100,
+        "lon_max": 180
+      }
+    ],
+    "region_weights": {
+      "west_coast_epac": 1.0
     }
   }
 }

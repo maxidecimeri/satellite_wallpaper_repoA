@@ -98,6 +98,23 @@ def failed_recently(state, key, now, hours=24):
     cutoff = now - timedelta(hours=hours)
     return any(f["key"] == key and datetime.fromisoformat(f["at"]) > cutoff for f in state.get("fetch_failures", []))
 
+def hours_since(state, kind, key, now, cap):
+    """Hours since kind/key was last on screen, capped; never shown = cap (fully novel)."""
+    ts = [datetime.fromisoformat(e["at"]) for e in state.get("displayed", []) if e["kind"] == kind and e["key"] == key]
+    return cap if not ts else max(0.0, min(cap, (now - max(ts)).total_seconds() / 3600))
+
+def region_of(cfg, fp):
+    """Broad geographic bucket from the footprint center longitude (config planner.regions);
+    continental bbox sectors north of 25N split into north_america / west_coast_epac by longitude."""
+    c = fp_center(fp)
+    if c is None: return "other"
+    lat, lon = c
+    if fp.get("type") == "bbox" and lat >= 25 and -130 <= lon <= -60:
+        return "north_america" if lon > -115 else "west_coast_epac"
+    for r in cfg["planner"].get("regions", []):
+        if r["lon_min"] <= lon < r["lon_max"]: return r["name"]
+    return "other"
+
 def recently(state, kind, key, now, hours):
     cutoff = now - timedelta(hours=hours)
     return any(s["kind"] == kind and s["key"] == key and datetime.fromisoformat(s["at"]) > cutoff for s in state.get("displayed", []))
@@ -205,9 +222,11 @@ def exploration_candidates(cat, cfg, state, now, exclude_sat):
                     row.update(status="ineligible", reason="hourly product; 10-min 60-frame window unsupported"); audit.append(row); continue
                 if failed_recently(state, row["key"], now):
                     row.update(status="ineligible", reason="fetch failed within 24h"); audit.append(row); continue
-                score = (0 if recently(state, "family", fam, now, cool) else 2) + (0 if recently(state, "satellite", sk, now, cool) else 1) + (1 if ri == "day" else 0)
-                row.update(status="eligible", score=score, reason=f"region {ri}; family novelty {0 if recently(state, 'family', fam, now, cool) else 2}; satellite novelty {0 if recently(state, 'satellite', sk, now, cool) else 1}; daylight {1 if ri == 'day' else 0}")
-                audit.append(row); el.append({"sk": sk, "seck": seck, "pk": pk, "fam": fam, "illum": ri, "score": score, "key": key, "fp": fp, "row": row})
+                fh = hours_since(state, "family", fam, now, cool); sh = hours_since(state, "satellite", sk, now, cool)
+                reg = region_of(cfg, fp); rh = hours_since(state, "region", reg, now, cool)
+                score = round(2 * fh / cool + sh / cool + (1.5 + cfg["planner"].get("region_weights", {}).get(reg, 0)) * rh / cool + (1 if ri == "day" else 0), 2)  # least recently shown wins; region weight scales recency, never overrides it
+                row.update(status="eligible", score=score, reason=f"region {ri}; family last shown {fh:.1f}h ago; satellite {sh:.1f}h ago (cap {cool}h); daylight {1 if ri == 'day' else 0}; region {reg} last {rh:.1f}h ago")
+                audit.append(row); el.append({"sk": sk, "seck": seck, "pk": pk, "fam": fam, "illum": ri, "region": reg, "score": score, "key": key, "fp": fp, "row": row})
     pref = {pk: i for i, (_, pk) in enumerate(EXPLORE_PREFS)}
     el.sort(key=lambda c: (-c["score"], pref[c["pk"]], c["key"]))
     return el, audit
@@ -240,6 +259,7 @@ def plan(now, cfg, cat, lessons, state):
             "lesson_id": None, "focus": home_focus, "statics_policy": "focus", "group_id": None, "sync_policy": None,
             "caption": caption_from_product(cat, c["sk"], "geocolor", f"Home view over {home['label']}.")})
         home_sk, home_seck = c["sk"], c["seck"]
+        items[-1]["region"] = region_of(cfg, c["fp"])
     else:
         unfilled.append("home: no sector covers home"); home_sk = home_seck = None
 
@@ -284,6 +304,7 @@ def plan(now, cfg, cat, lessons, state):
             "reason": f"{sat['title']} / {sat['sectors'][c['seck']]['title']} in {c['illum']}; family '{c['fam']}' and this satellite not shown within cooldown; {len(xc)} candidates ranked by novelty then daylight.",
             "lesson_id": None, "focus": c["fp"], "statics_policy": "contrast", "group_id": None, "sync_policy": None,
             "caption": caption_from_product(cat, c["sk"], c["pk"], "Exploration slot: a different hemisphere, a different instrument.")})
+        items[-1]["region"] = c["region"]
     else:
         unfilled.append("exploration: no eligible candidate")
 

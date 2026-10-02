@@ -107,7 +107,7 @@ def record_seen(target, item, prep, now):
     ps = json.loads(PLANNER_STATE.read_text(encoding="utf-8")) if PLANNER_STATE.exists() else {}
     ps.setdefault("displayed", []); ps.setdefault("completed_lessons", [])
     now_utc = now.astimezone(timezone.utc)
-    entries = [("view", f"{sat}/{sec}"), ("satellite", sat)] + ([("family", fam)] if fam else [])
+    entries = [("view", f"{sat}/{sec}"), ("satellite", sat)] + ([("family", fam)] if fam else []) + ([("region", item["region"])] if item.get("region") else [])
     if item.get("lesson_id"):
         entries.append(("lesson", item["lesson_id"]))
     ps["displayed"] += [{"kind": k, "key": v, "at": now_utc.isoformat(timespec="seconds"), "role": item["role"],
