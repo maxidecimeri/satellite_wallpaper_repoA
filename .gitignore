@@ -71,3 +71,4 @@ config/planner_state.json
 wallpapers/live_focus.json
 logs/display.log
 \nconfig/fetch_health.json\n
+proposals/events/
