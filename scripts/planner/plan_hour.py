@@ -20,6 +20,8 @@ def load_inputs(state_path=None):
     state = json.loads(sp.read_text(encoding="utf-8")) if sp.exists() else {"displayed": [], "completed_lessons": []}
     fh = ROOT / "config" / "fetch_health.json"  # written by prepare_program
     state.setdefault("fetch_failures", json.loads(fh.read_text(encoding="utf-8")).get("failures", []) if fh.exists() else [])
+    ev = ROOT / "proposals" / "events" / "latest.json"  # written by scripts/events/ingest_events.py
+    state.setdefault("events", json.loads(ev.read_text(encoding="utf-8")).get("events", []) if ev.exists() else [])
     return cfg, cat, lessons, state
 
 # ---------- solar / geometry ----------
@@ -184,22 +186,44 @@ def lesson_candidates(cat, cfg, lessons, state, now, home_sk, home_seck):
     el.sort(key=lambda l: (l["level"], l["lesson_id"]))
     return el, audit
 
-def event_candidates(cat, cfg, state, now):
-    """Mesoscale sectors are eligible only when a time-specific position is known."""
-    known = state.get("meso_positions", {}); el, audit = [], []
-    for sk, sat in cat["satellites"].items():
-        for seck, sec in sat["sectors"].items():
-            if sec["footprint"]["type"] != "roaming": continue
-            row = {"key": f"{sk}/{seck}", "title": f"{sat['title']} / {sec['title']}"}
-            pos = known.get(row["key"])
-            if not pos:
-                row.update(status="ineligible", reason="position unknown this cycle"); audit.append(row); continue
-            row.update(status="eligible", reason=f"position resolved: {pos}"); audit.append(row)
-            el.append({"sk": sk, "seck": seck, "fp": pos, "key": row["key"], "row": row})
-    return el, audit
-
 EXPLORE_PREFS = [("water_vapor", "band_08"), ("rgb_composite", "rgb_air_mass"), ("longwave_ir", "band_13"),
                  ("rgb_composite", "awips_dust"), ("true_color_blend", "geocolor")]
+
+EVENT_PRODUCTS = {  # product preference by event type; first one the covering sector offers wins
+    "tropical_cyclone": ["geocolor", "band_13"], "severe_storm": ["geocolor", "band_13"],
+    "dust": ["awips_dust", "rgb_dust", "geocolor"], "wildfire": ["rgb_fire_temperature", "fire_temperature", "band_07", "geocolor"],
+    "volcano": ["rgb_ash", "ash", "rgb_so2", "band_13"], "sea_ice": ["geocolor"], "water_color": ["geocolor"],
+    "flood": ["geocolor"], "snow": ["geocolor"], "temperature": ["band_13"]}
+
+def event_candidates(cat, cfg, state, now):
+    """Feed events -> (satellite, sector, product) candidates. Regional sectors beat disks; roaming mesoscale sectors are excluded."""
+    el, audit = [], []
+    evs = state.get("events", []) or []
+    if not evs:
+        audit.append({"key": "events", "status": "ineligible", "reason": "no event candidates (feed empty or missing)"}); return el, audit
+    for ev in evs:
+        prefs = EVENT_PRODUCTS.get(ev.get("type"), ["geocolor", "band_13"]); best = None
+        for sk, sat in cat["satellites"].items():
+            for seck, sec in sat["sectors"].items():
+                fp = sec["footprint"]
+                if fp["type"] not in ("disk", "bbox") or fp_center(fp) is None: continue
+                if not covers(fp, ev["lat"], ev["lon"]): continue
+                ri = fp_illum(fp, now)
+                pk = next((q for q in prefs if q in sat["products"] and q in sec["available_products"]
+                           and not (sat["products"][q]["daytime_only"] and ri != "day")), None)
+                if not pk or failed_recently(state, f"{sk}/{seck}/{pk}", now): continue
+                detail = 2 if fp["type"] == "bbox" else 1
+                if best is None or detail > best["detail"]:
+                    best = {"sk": sk, "seck": seck, "pk": pk, "fp": fp, "illum": ri, "detail": detail}
+        row = {"key": f"event:{ev['id']}", "title": ev.get("headline", ev["id"]), "type": ev.get("type"), "severity": ev.get("severity", 0)}
+        if not best:
+            row.update(status="ineligible", reason="no covering sector offers a suitable product"); audit.append(row); continue
+        recent = hours_since(state, "event", ev["id"], now, 3)
+        score = round(float(ev.get("severity", 0)) + 0.5 * best["detail"] + recent / 3, 2)
+        row.update(status="eligible", score=score, reason=f"{ev.get('type')} severity {ev.get('severity')}; {best['sk']}/{best['seck']}/{best['pk']} covers it ({'regional' if best['detail'] == 2 else 'disk'}); last shown {recent:.1f}h ago (cap 3h)")
+        audit.append(row); el.append({**best, "event": ev, "score": score, "key": row["key"], "row": row})
+    el.sort(key=lambda c: (-c["score"], c["key"]))
+    return el, audit
 
 def exploration_candidates(cat, cfg, state, now, exclude_sat):
     el, audit = [], []; cool = cfg["planner"]["family_cooldown_hours"]
@@ -289,13 +313,17 @@ def plan(now, cfg, cat, lessons, state):
 
     ec, a_event = event_candidates(cat, cfg, state, now)
     if ec:
-        c = ec[0]; c["row"]["status"] = "selected"
-        items.append({"role": "event", "_w": b["events"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], "geocolor", 60, 1),
-            "reason": f"Mesoscale sector with a resolved position at {c['fp']}; attention signal from forecasters, not a confirmed event.",
-            "lesson_id": None, "focus": c["fp"], "statics_policy": "hold_previous", "group_id": None, "sync_policy": None,
-            "caption": caption_from_product(cat, c["sk"], "geocolor", "Forecasters have this sector at 1-minute cadence.", claim="consistent_with")})
+        c = ec[0]; c["row"]["status"] = "selected"; ev = c["event"]; sat = cat["satellites"][c["sk"]]
+        items.append({"role": "event", "_w": b["events"], "observation_spec": spec(cat, cfg, c["sk"], c["seck"], c["pk"], 60, 10),
+            "reason": f"{ev['headline']} ({ev['type']}, severity {ev['severity']}, {ev['source']}); {sat['title']} / {sat['sectors'][c['seck']]['title']} covers {ev['lat']:.1f}, {ev['lon']:.1f}; {c['pk']} chosen for this event type.",
+            "lesson_id": None, "focus": {"type": "point", "lat": ev["lat"], "lon": ev["lon"], "radius_km": 800}, "statics_policy": "hold_previous",
+            "group_id": None, "sync_policy": None, "event_id": ev["id"],
+            "caption": {"headline": ev["headline"], "body": ev.get("description") or sat["products"][c["pk"]].get("title", c["pk"]),
+                        "why_now": f"Event slot: {ev['source']} reports this as active ({ev.get('updated_at')}).",
+                        "claim_level": "reported", "sources": [ev["url"]] if ev.get("url") else [], "lesson_id": None}})
+        items[-1]["region"] = region_of(cfg, c["fp"])
     else:
-        unfilled.append("event: no mesoscale sector with a known position; share redistributed")
+        unfilled.append("event: no active event a satellite can show; share redistributed")
 
     xc, a_exp = exploration_candidates(cat, cfg, state, now, home_sk)
     if xc:
