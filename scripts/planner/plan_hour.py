@@ -215,14 +215,16 @@ def event_candidates(cat, cfg, state, now):
                            and not (sat["products"][q]["daytime_only"] and ri != "day")), None)
                 if not pk or failed_recently(state, f"{sk}/{seck}/{pk}", now): continue
                 detail = 2 if fp["type"] == "bbox" else 1
-                if best is None or detail > best["detail"]:
-                    best = {"sk": sk, "seck": seck, "pk": pk, "fp": fp, "illum": ri, "detail": detail}
+                ctr = fp_center(fp)
+                off = gc_deg(ev["lat"], ev["lon"], ctr[0], ctr[1])  # how far off-center the event sits
+                if best is None or (detail, -off) > (best["detail"], -best["off"]):
+                    best = {"sk": sk, "seck": seck, "pk": pk, "fp": fp, "illum": ri, "detail": detail, "off": off}
         row = {"key": f"event:{ev['id']}", "title": ev.get("headline", ev["id"]), "type": ev.get("type"), "severity": ev.get("severity", 0)}
         if not best:
             row.update(status="ineligible", reason="no covering sector offers a suitable product"); audit.append(row); continue
         recent = hours_since(state, "event", ev["id"], now, 3)
         score = round(float(ev.get("severity", 0)) + 0.5 * best["detail"] + recent / 3, 2)
-        row.update(status="eligible", score=score, reason=f"{ev.get('type')} severity {ev.get('severity')}; {best['sk']}/{best['seck']}/{best['pk']} covers it ({'regional' if best['detail'] == 2 else 'disk'}); last shown {recent:.1f}h ago (cap 3h)")
+        row.update(status="eligible", score=score, reason=f"{ev.get('type')} severity {ev.get('severity')}; {best['sk']}/{best['seck']}/{best['pk']} covers it ({'regional' if best['detail'] == 2 else 'disk'}); last shown {recent:.1f}h ago (cap 3h); {best['off']:.0f} deg off sector center")
         audit.append(row); el.append({**best, "event": ev, "score": score, "key": row["key"], "row": row})
     el.sort(key=lambda c: (-c["score"], c["key"]))
     return el, audit
