@@ -92,7 +92,9 @@ def covers(fp, lat, lon, margin_deg=8.0):
     if fp["type"] == "disk" and fp.get("center_lon") is not None:
         return gc_deg(lat, lon, 0.0, fp["center_lon"]) <= fp["max_angle_deg"] - margin_deg
     if fp["type"] == "bbox":
-        return fp["lat"][0] <= lat <= fp["lat"][1] and fp["lon"][0] <= lon <= fp["lon"][1]
+        inset = 5.0 if fp.get("approx") else 0.0  # hand-estimated bounds: near-edge points fall through to the disk
+        return (fp["lat"][0] + inset <= lat <= fp["lat"][1] - inset
+                and fp["lon"][0] + inset <= lon <= fp["lon"][1] - inset)
     return False
 
 # ---------- helpers ----------
