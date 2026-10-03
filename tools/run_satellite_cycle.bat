@@ -15,6 +15,7 @@ echo open: %PREPARED% >> logs\cycle.log
 :after_display
 if exist config\program.enabled (
   echo --- program stage --- >> logs\cycle.log
+  %PY% scripts\events\ingest_events.py >> logs\cycle.log 2>&1
   %PY% scripts\planner\plan_hour.py --apply >> logs\cycle.log 2>&1
   %PY% scripts\fetch\working_fetcher.py config\views_config.proposed.json >> logs\cycle.log 2>&1
   %PY% scripts\planner\prepare_program.py >> logs\cycle.log 2>&1
