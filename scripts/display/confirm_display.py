@@ -10,7 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 OUT = ROOT / "wallpapers"
 STATE = OUT / "display_state.json"
-WE_CONFIG = Path(r"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\config.json")
+sys.path.insert(0, str(ROOT))
+from config.config_loader import WALLPAPER_ENGINE_CONFIG as WE_CONFIG
 VIEW = "GOES-19_East_752W_Full_Disk_GeoColor_CIRA"
 MONITOR = "Monitor2"
 TIMEOUT = 30

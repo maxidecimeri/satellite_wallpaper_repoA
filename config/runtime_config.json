@@ -27,8 +27,8 @@
     }
   },
   "paths": {
-    "static_root": "G:/GitHub/satellite_wallpaper_repoA/static_backgrounds/manual_labels",
-    "sequences_root": "G:/GitHub/satellite_wallpaper_repoA/processed-images"
+    "static_root": "static_backgrounds/manual_labels",
+    "sequences_root": "processed-images"
   },
   "storage": {
     "max_total_gb": 60,

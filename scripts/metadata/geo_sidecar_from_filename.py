@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Optional, Tuple
 
 # CONFIG
-STATIC_ROOT = Path("static_backgrounds")  # your images root
+STATIC_ROOT = Path(__file__).resolve().parent.parent.parent / "static_backgrounds"
 PLACES_CSV = Path("places.csv")          # local gazetteer
 
 # Simple tokens to ignore when extracting place names from filenames

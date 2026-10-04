@@ -22,7 +22,30 @@ def build_view_key(view: dict) -> str:
 
 # ---------- Config load ----------
 _ROOT = Path(__file__).parent
+REPO_ROOT = _ROOT.parent          # the checkout, wherever it lives
 _ENV_PATH = _ROOT / "config_local.json"
+
+def _resolve(v, default=None):
+    """Machine paths may be absolute or repo-relative; repo-relative travels."""
+    if v is None:
+        return None if default is None else _resolve(default)
+    p = Path(str(v).replace("\\", "/"))
+    return p if p.is_absolute() else (REPO_ROOT / p)
+
+def _we_dir():
+    """Wallpaper Engine install: config value, else the usual Steam locations."""
+    v = _cfg.get("wallpaper_engine_dir")
+    if v:
+        return Path(v)
+    exe = _cfg.get("wallpaper_engine_path")
+    if exe:
+        return Path(exe).parent
+    import os
+    for base in filter(None, (os.environ.get("ProgramFiles(x86)"), os.environ.get("ProgramFiles"))):
+        c = Path(base) / "Steam/steamapps/common/wallpaper_engine"
+        if c.exists():
+            return c
+    return Path("C:/Program Files (x86)/Steam/steamapps/common/wallpaper_engine")
 
 # Load local config (user-specific) or fall back to repo-relative defaults
 if _ENV_PATH.exists():
@@ -40,10 +63,13 @@ else:
     }
 
 # ---------- Exports ----------
-OUTPUT_BASE_DIR = Path(_cfg["output_base_dir"])
-STATIC_DIR = Path(_cfg["static_dir"])
-LOGS_DIR = Path(_cfg["logs_dir"])
-WALLPAPER_ENGINE_EXE = _cfg["wallpaper_engine_path"]
+OUTPUT_BASE_DIR = _resolve(_cfg.get("output_base_dir"), "processed-images")
+STATIC_DIR = _resolve(_cfg.get("static_dir"), "static_backgrounds")
+LOGS_DIR = _resolve(_cfg.get("logs_dir"), "logs")
+WALLPAPER_ENGINE_DIR = _we_dir()
+WALLPAPER_ENGINE_EXE = str(WALLPAPER_ENGINE_DIR / "wallpaper64.exe")
+WALLPAPER_ENGINE_CONFIG = WALLPAPER_ENGINE_DIR / "config.json"
+PYTHON_EXE = str(REPO_ROOT / "satellite_wallpaperA/Scripts/python.exe")
 STEAM_PROTOCOL = _cfg["steam_protocol"]
 DEPLOY_SCRIPT_NAME = _cfg["deploy_script_name"]
 HOMEPAGE_URL = _cfg["homepage_url"]

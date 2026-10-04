@@ -36,7 +36,8 @@ def main() -> int:
 
     cfg = json.loads((REPO_ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
     storage = cfg.get("storage", {})
-    seq_root = Path(cfg.get("paths", {}).get("sequences_root", ""))
+    _sr = cfg.get("paths", {}).get("sequences_root", "")
+    seq_root = (REPO_ROOT / _sr) if _sr else Path("")
     if not str(seq_root) or not seq_root.exists():
         print(f"[FAIL] paths.sequences_root not found: {seq_root}")
         return 1

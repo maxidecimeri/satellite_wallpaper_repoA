@@ -8,7 +8,7 @@ sys.path.insert(0, str(ROOT))
 from config.config_loader import canonicalize
 CFG = json.loads((ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
 CAT = json.loads((ROOT / "config" / "rammb_catalog.json").read_text(encoding="utf-8"))
-SEQ = Path(CFG["paths"]["sequences_root"])
+SEQ = ROOT / CFG["paths"]["sequences_root"]
 
 def frame_time(name):
     m = re.search(r"(\d{4})(\d{2})(\d{2})[T_-]?(\d{2})(\d{2})(\d{2})", name)

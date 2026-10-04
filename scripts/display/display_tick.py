@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts" / "render"))
 from slots import atomic_write, load_state, program_lock
 sys.path.insert(0, str(ROOT / "scripts" / "display"))
@@ -32,8 +33,7 @@ PLANNER_STATE = ROOT / "config" / "planner_state.json"
 CATALOG = ROOT / "config" / "rammb_catalog.json"
 LIVE_FOCUS = ROOT / "wallpapers" / "live_focus.json"
 LOG = ROOT / "logs" / "display.log"
-WE_EXE = r"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\wallpaper64.exe"
-WE_CONFIG = Path(r"C:\Program Files (x86)\Steam\steamapps\common\wallpaper_engine\config.json")
+from config.config_loader import WALLPAPER_ENGINE_EXE as WE_EXE, WALLPAPER_ENGINE_CONFIG as WE_CONFIG
 def satellite_surface():
     """Which surface carries the satellite role this tick, and its WE monitor number (executor detail)."""
     inv = load_surfaces()

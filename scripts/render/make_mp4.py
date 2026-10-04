@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 cfg = json.loads((ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
-seq_root = Path(cfg["paths"]["sequences_root"])
+seq_root = ROOT / cfg["paths"]["sequences_root"]
 out_dir = ROOT / "wallpapers"
 out_dir.mkdir(exist_ok=True)
 
