@@ -1,0 +1,10 @@
+{
+  "output_base_dir": "processed-images",
+  "static_dir": "static_backgrounds",
+  "logs_dir": "logs",
+  "steam_protocol": "steam://rungameid/431960",
+  "deploy_script_name": "deploy-wallpaper.py",
+  "homepage_url": "https://slider.cira.colostate.edu/",
+  "wallpaper_engine_dir": "C:/Program Files (x86)/Steam/steamapps/common/wallpaper_engine",
+  "_comment": "Copy to config_local.json and edit for this machine. In-repo paths may stay relative."
+}

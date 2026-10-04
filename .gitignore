@@ -50,7 +50,7 @@ satellite_wallpaperA/
 
 processed-images/
 
-ingest/
+/ingest/            # runtime inbox at the repo root, not scripts/ingest/
 
 wallpapers/*.a.mp4
 wallpapers/*.b.mp4
@@ -70,5 +70,5 @@ config/scheduler.enabled
 config/planner_state.json
 wallpapers/live_focus.json
 logs/display.log
-\nconfig/fetch_health.json\n
+config/fetch_health.json
 proposals/events/
