@@ -52,15 +52,30 @@ def get_current_time_band() -> str:
         return "night"
 
 
-def load_geotag_sidecar(image_path: Path) -> Optional[Dict]:
-    """Load JSON sidecar for an image."""
-    sidecar = image_path.with_suffix(image_path.suffix + ".json")
-    if sidecar.exists():
+def load_asset_record(image_path: Path) -> Optional[Dict]:
+    """Prefer the v2 asset record; fall back to the flat legacy sidecar."""
+    rec_path = image_path.with_suffix(image_path.suffix + ".asset.json")
+    if rec_path.exists():
         try:
-            return json.loads(sidecar.read_text(encoding="utf-8"))
+            return json.loads(rec_path.read_text(encoding="utf-8"))
         except Exception as e:
-            print(f"[WARN] Failed to load sidecar {sidecar}: {e}")
+            print(f"[WARN] Failed to load asset record {rec_path}: {e}")
+    legacy = image_path.with_suffix(image_path.suffix + ".json")
+    if legacy.exists():
+        try:
+            d = json.loads(legacy.read_text(encoding="utf-8"))
+            return {"location": {"lat": d.get("lat"), "lon": d.get("lon"),
+                                 "place": d.get("place"), "granularity": "unknown",
+                                 "radius_km": None, "confidence": 0.0}}
+        except Exception as e:
+            print(f"[WARN] Failed to load sidecar {legacy}: {e}")
     return None
+
+
+def load_geotag_sidecar(image_path: Path) -> Optional[Dict]:
+    """Flat lat/lon view of the asset record, for existing callers."""
+    rec = load_asset_record(image_path)
+    return rec.get("location") if rec else None
 
 
 def filter_by_footprint(images: List[Path], center_lat: float, center_lon: float,
@@ -72,17 +87,23 @@ def filter_by_footprint(images: List[Path], center_lat: float, center_lon: float
     """
     import math
     in_view, geocoded = [], 0
+    gran = {}
     for img in images:
         g = load_geotag_sidecar(img)
         if g and g.get("lat") is not None and g.get("lon") is not None:
             geocoded += 1
+            k = g.get("granularity") or "unknown"
+            gran[k] = gran.get(k, 0) + 1
             la1, lo1 = math.radians(g["lat"]), math.radians(g["lon"])
             la2, lo2 = math.radians(center_lat), math.radians(center_lon)
             cosang = math.sin(la1) * math.sin(la2) + math.cos(la1) * math.cos(la2) * math.cos(lo1 - lo2)
-            if math.degrees(math.acos(min(1.0, max(-1.0, cosang)))) <= max_angle_deg:
+            ang = math.degrees(math.acos(min(1.0, max(-1.0, cosang))))
+            # A coarse fix is a disc, not a point: let its radius reach the limb.
+            slack = (g.get("radius_km") or 0) / 111.0
+            if ang - slack <= max_angle_deg:
                 in_view.append(img)
     if len(in_view) >= min_keep:
-        print(f"[INFO] Footprint filter: {len(in_view)}/{len(images)} in view ({geocoded} geocoded)")
+        print(f"[INFO] Footprint filter: {len(in_view)}/{len(images)} in view ({geocoded} geocoded; {gran})")
         return in_view
     print(f"[INFO] Footprint filter: only {len(in_view)} in view, below floor {min_keep}; using all {len(images)} ({geocoded} geocoded)")
     return images
