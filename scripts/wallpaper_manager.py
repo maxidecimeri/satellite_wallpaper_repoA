@@ -131,18 +131,34 @@ def filter_by_geo(images: List[Path], lat_range: tuple = None, lon_range: tuple 
 
 
 def get_images_for_time(time_band: str) -> List[Path]:
-    """Get all images for a time band."""
-    time_dir = STATIC_IMAGE_ROOT / time_band
-    if not time_dir.exists():
-        print(f"[ERROR] Time directory not found: {time_dir}")
-        return []
-    
-    # Get all image files
-    images = []
-    for ext in ["*.jpg", "*.jpeg", "*.png"]:
-        images.extend(time_dir.glob(ext))
-    
-    return list(images)
+    """Images whose asset record claims this time band.
+
+    The band is a property of the image, not of the folder it sits in, so the
+    whole corpus is scanned and filtered on the record. Images with no band
+    recorded are not yet classified and stay out of rotation.
+    """
+    root = STATIC_IMAGE_ROOT.parent if STATIC_IMAGE_ROOT.name in ("morning", "afternoon", "evening", "night") else STATIC_IMAGE_ROOT
+    corpus_root = root.parent if root.name == "manual_labels" else root
+
+    images, unclassified = [], 0
+    for rec_path in corpus_root.rglob("*.asset.json"):
+        img = rec_path.with_name(rec_path.name[:-len(".asset.json")])
+        if not img.exists():
+            continue
+        try:
+            rec = json.loads(rec_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        band = ((rec.get("visual") or {}).get("time_band") or {}).get("value")
+        if band == time_band:
+            images.append(img)
+        elif band is None:
+            unclassified += 1
+
+    if unclassified:
+        print(f"[INFO] {unclassified} images have no time band recorded; not in rotation")
+    print(f"[INFO] Time band '{time_band}': {len(images)} images across the corpus")
+    return images
 
 
 def select_wallpapers_by_orientation(
