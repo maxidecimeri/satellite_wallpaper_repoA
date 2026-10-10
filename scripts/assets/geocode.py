@@ -58,8 +58,11 @@ def usable(h):
     if float(h.get("importance", 0)) < MIN_IMPORTANCE: return False
     return granularity(h) != "unknown"
 
+DEFAULT_CACHE = Path(__file__).resolve().parent.parent.parent / "config" / "cache" / "geocode_cache.json"
+
 class Geocoder:
-    def __init__(self, cache_path, sleep=1.1):
+    def __init__(self, cache_path=None, sleep=1.1):
+        cache_path = cache_path or DEFAULT_CACHE
         self.cache_path = Path(cache_path)
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache = json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path.exists() else {}
