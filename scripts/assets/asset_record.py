@@ -3,7 +3,7 @@
 Every inferred field is a finding: value + method + confidence. Nothing is asserted
 as fact unless a source actually supplied it.
 """
-import hashlib, json
+import copy, hashlib, json
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -115,3 +115,87 @@ def from_legacy(img_path, static_root, sidecar=None):
         # the band is the folder it was filed under, i.e. a human sort, not a measurement
         rec["visual"]["time_band"] = finding(band, "legacy_folder", 0.6)
     return rec
+
+
+# --- user corrections -------------------------------------------------------
+# Corrections live in an append-only log, never in the asset record itself, so
+# that a reclassification run cannot erase them and the machine finding they
+# overrode stays readable underneath.
+
+import datetime as _dt
+
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+CORRECTIONS_PATH = _REPO_ROOT / "config" / "feedback" / "static_corrections.jsonl"
+CORRECTABLE_FIELDS = ("time_band", "season", "weather", "environment")
+CORRECTION_TYPES = ("wrong_time_estimate", "wrong_band_boundary")
+
+
+def load_corrections(path=None):
+    """Latest correction per (sha256, field). Later lines win."""
+    path = Path(path) if path else CORRECTIONS_PATH
+    out = {}
+    if not path.exists():
+        return out
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        sha, field = rec.get("sha256"), rec.get("field")
+        if sha and field:
+            out[(sha, field)] = rec
+    return out
+
+
+def append_correction(sha256, rel_path, field, previous, previous_method,
+                      corrected, correction_type=None, note=None, path=None):
+    path = Path(path) if path else CORRECTIONS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry = {
+        "sha256": sha256,
+        "path": rel_path,
+        "recorded_at": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds"),
+        "field": field,
+        "previous": previous,
+        "previous_method": previous_method,
+        "corrected": corrected,
+    }
+    if correction_type:
+        entry["correction_type"] = correction_type
+    if note:
+        entry["note"] = note
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return entry
+
+
+def effective_record(rec, corrections=None):
+    """The record as the selector should see it: user corrections on top.
+
+    The original machine finding is left in place under visual.<field>; the
+    override is layered over a copy, so provenance survives.
+    """
+    if corrections is None:
+        corrections = load_corrections()
+    if not corrections:
+        return rec
+    sha = ((rec.get("file") or {}).get("sha256"))
+    if not sha:
+        return rec
+    out = copy.deepcopy(rec)
+    vis = out.setdefault("visual", {})
+    for field in CORRECTABLE_FIELDS:
+        hit = corrections.get((sha, field))
+        if not hit:
+            continue
+        vis[field] = {
+            "value": hit["corrected"],
+            "method": "user",
+            "confidence": 1.0,
+            "corrected_at": hit.get("recorded_at"),
+            "superseded": hit.get("previous_method"),
+        }
+    return out

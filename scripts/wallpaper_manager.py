@@ -36,6 +36,14 @@ def _static_root() -> Path:
     return _REPO_ROOT / "static_backgrounds" / "manual_labels"
 
 STATIC_IMAGE_ROOT = _static_root()
+
+try:
+    from assets.asset_record import effective_record, load_corrections
+except Exception:
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent))
+    from assets.asset_record import effective_record, load_corrections
+
 TIME_BANDS = ["morning", "afternoon", "evening", "night"]
 
 
@@ -140,6 +148,7 @@ def get_images_for_time(time_band: str) -> List[Path]:
     root = STATIC_IMAGE_ROOT.parent if STATIC_IMAGE_ROOT.name in ("morning", "afternoon", "evening", "night") else STATIC_IMAGE_ROOT
     corpus_root = root.parent if root.name == "manual_labels" else root
 
+    _corrections = load_corrections()
     images, unclassified = [], 0
     for rec_path in corpus_root.rglob("*.asset.json"):
         img = rec_path.with_name(rec_path.name[:-len(".asset.json")])
@@ -149,6 +158,7 @@ def get_images_for_time(time_band: str) -> List[Path]:
             rec = json.loads(rec_path.read_text(encoding="utf-8"))
         except Exception:
             continue
+        rec = effective_record(rec, _corrections)
         band = ((rec.get("visual") or {}).get("time_band") or {}).get("value")
         if band == time_band:
             images.append(img)
