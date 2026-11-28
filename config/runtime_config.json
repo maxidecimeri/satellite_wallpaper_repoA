@@ -93,5 +93,26 @@
     "region_weights": {
       "west_coast_epac": 1.0
     }
+  },
+  "ambient": {
+    "auto_enabled": true,
+    "idle_seconds": 300,
+    "hotkey_candidates": [
+      "ctrl+alt+shift+f12",
+      "ctrl+alt+shift+f11",
+      "ctrl+alt+shift+f10"
+    ],
+    "move_threshold_px": 12,
+    "arm_quiet_ms": 400,
+    "suppress_on_display_required": true,
+    "suppress_on_fullscreen_window": true,
+    "suppress_processes": [
+      "cpthost.exe",
+      "quickassist.exe",
+      "remoting_desktop.exe"
+    ],
+    "poll_seconds": 2.0,
+    "imagery_check_seconds": 5.0,
+    "viewer_heartbeat_timeout_s": 4.0
   }
 }
