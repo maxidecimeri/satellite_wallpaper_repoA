@@ -17,8 +17,10 @@ _ROOT = pathlib.Path(__file__).resolve().parent.parent.parent
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 sys.path.insert(0, str(_ROOT / "scripts" / "slider"))
+sys.path.insert(0, str(_ROOT / "scripts" / "fetch"))
 from config.config_loader import OUTPUT_BASE_DIR, build_view_key
 import abi_projection as ap
+from frame_label import coord_lines, label_frame, name_lines
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -209,6 +211,17 @@ def run_view(cat, view, border=DEFAULT_BORDER):
     if border and overlay is None:
         print("[WARN] borders/" + border + " not available for " + sk + "/" + seck + "; continuing without")
 
+    cat_sat = cat["satellites"][sk]
+    footprint = cat_sat["sectors"][seck].get("footprint")
+    sub_lon = cat_sat.get("sub_satellite_lon")
+    fw, fh = fitted_size((full, full), CANVAS)
+    ox, oy = (CANVAS[0] - fw) // 2, (CANVAS[1] - fh) // 2
+    disk_box = (ox, oy, ox + fw, oy + fh)
+    coords = coord_lines(footprint, sub_lon)
+    if not coords:
+        print("[WARN] catalog states no footprint for " + sk + "/" + seck
+              + "; frames go out without coordinates")
+
     written, cache = [], {}
     badge = load_logos()
     if badge is None:
@@ -216,6 +229,7 @@ def run_view(cat, view, border=DEFAULT_BORDER):
     for i, ts in enumerate(times):
         img, missing = stitch_full(sk, seck, pk, ts, zoom, sec["tile_size"], cache)
         frame = stamp(logos(fit_to_canvas(img, CANVAS, overlay), badge), ts)
+        frame = label_frame(frame, view, footprint, sub_lon, disk_box)
         name = "cira-rammb-slider---" + sk + "---" + seck + "---" + pk + "-opacity-100---" + ts + ".png"
         frame.save(out_dir / name)
         written.append(name)
@@ -228,6 +242,8 @@ def run_view(cat, view, border=DEFAULT_BORDER):
                  "num": view.get("num", "60"), "step": view.get("step", "10 min")},
         "source": {"method": "tile", "zoom": zoom, "canvas": list(CANVAS),
                    "border": border, "parsed_timestamp": stamp_dir},
+        "label": {"name": name_lines(view), "coords": coords,
+                  "footprint": footprint, "disk_box": list(disk_box)},
         "frames": [{"index": i, "original": n, "standardized": "frame_" + format(i, "03d") + ".png"}
                    for i, n in enumerate(written)],
     }
