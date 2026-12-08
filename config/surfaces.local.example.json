@@ -1,0 +1,23 @@
+{
+  "_comment": "Copy to surfaces.local.json on a machine whose displays differ from the committed surfaces.json (which describes C3). When present this file is used instead; surfaces.json is never edited per machine. Values below are the Zenbook Duo as measured: main panel 3840x2160 at (0,0), ScreenPad 3840x1100 at (0,2160).",
+  "_we_monitor": "Wallpaper Engine monitor number, or null where WE is not installed. With null the ambient viewer falls back to wallpapers/live_focus.json and then the production pointer, both written by this repo, so WE is not required.",
+  "surfaces": [
+    {
+      "id": "duo-main",
+      "device": "\\\\.\\DISPLAY1",
+      "width": 3840,
+      "height": 2160,
+      "we_monitor": null,
+      "note": "Zenbook Duo main panel, 16:9"
+    },
+    {
+      "id": "duo-screenpad",
+      "device": "\\\\.\\DISPLAY2",
+      "width": 3840,
+      "height": 1100,
+      "we_monitor": null,
+      "note": "ScreenPad Plus, roughly 3.5:1; a full disk letterboxes badly here until a virtual-sector renderer exists, so it is a static surface for now"
+    }
+  ],
+  "satellite_surface": "duo-main"
+}

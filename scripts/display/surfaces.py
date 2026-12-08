@@ -7,6 +7,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SURFACES = ROOT / "config" / "surfaces.json"
+
+
+def _surfaces_path():
+    """Machine-local inventory when present; see config_loader.surfaces_path."""
+    try:
+        from config.config_loader import surfaces_path
+        return surfaces_path()
+    except Exception:
+        local = ROOT / "config" / "surfaces.local.json"
+        return local if local.exists() else SURFACES
 LAYOUTS = {"one_satellite": 1, "satellite_compare": 2, "satellite_story": 3}  # satellites required; only one_satellite executes
 
 def orientation(width, height):
@@ -14,8 +24,8 @@ def orientation(width, height):
     if width > height * 1.1: return "landscape"
     return "square"
 
-def load_surfaces(path=SURFACES):
-    inv = json.loads(Path(path).read_text(encoding="utf-8"))
+def load_surfaces(path=None):
+    inv = json.loads(Path(path or _surfaces_path()).read_text(encoding="utf-8"))
     for s in inv["surfaces"]:
         s["orientation"] = orientation(s["width"], s["height"])
     return inv

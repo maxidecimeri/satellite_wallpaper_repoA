@@ -17,6 +17,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 SURFACES = ROOT / "config" / "surfaces.json"
+SURFACES_LOCAL = ROOT / "config" / "surfaces.local.json"
 LIVE_FOCUS = ROOT / "wallpapers" / "live_focus.json"
 PROD_POINTER = ROOT / "wallpapers" / "GOES-19_East_752W_Full_Disk_GeoColor_CIRA.prepared.txt"
 VIDEO_EXT = {".mp4", ".webm", ".mkv", ".mov"}
@@ -108,10 +109,19 @@ def desktop_wallpapers():
     return out
 
 
-def resolve(mons, surfaces_path=SURFACES, we_cfg_path=None):
+def _surfaces_path():
+    """Machine-local inventory when present; see config_loader.surfaces_path."""
+    try:
+        from config.config_loader import surfaces_path
+        return surfaces_path()
+    except Exception:
+        return SURFACES_LOCAL if SURFACES_LOCAL.exists() else SURFACES
+
+
+def resolve(mons, surfaces_path=None, we_cfg_path=None):
     """One Source per live monitor."""
     try:
-        inv = json.loads(Path(surfaces_path).read_text(encoding="utf-8"))
+        inv = json.loads(Path(surfaces_path or _surfaces_path()).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         inv = {"surfaces": []}
     by_device = {s["device"].upper(): s for s in inv.get("surfaces", [])}

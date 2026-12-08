@@ -80,3 +80,18 @@ for _p in (OUTPUT_BASE_DIR, STATIC_DIR, LOGS_DIR):
         Path(_p).mkdir(parents=True, exist_ok=True)
     except Exception:
         pass
+
+
+# ---------- machine-local display surfaces ----------
+# C3 and the Duo have different displays. The committed surfaces.json describes
+# C3; a machine whose topology differs drops a surfaces.local.json beside it
+# rather than editing the shared file, the same convention config_local.json
+# already uses for per-machine paths. Resolved per call so a file created after
+# start-up is picked up on the next cycle.
+SURFACES_SHARED = _ROOT / "surfaces.json"
+SURFACES_LOCAL = _ROOT / "surfaces.local.json"
+
+
+def surfaces_path():
+    """The surfaces inventory this machine should use."""
+    return SURFACES_LOCAL if SURFACES_LOCAL.exists() else SURFACES_SHARED
