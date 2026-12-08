@@ -245,6 +245,15 @@ def select_wallpapers_by_orientation(
     return selected
 
 
+def _annotation_enabled() -> bool:
+    """config/runtime_config.json -> annotate_statics (default on)."""
+    try:
+        cfg = json.loads((_REPO_ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
+        return bool(cfg.get("annotate_statics", True))
+    except Exception:
+        return True
+
+
 def main():
     """Main entry point."""
     print("=" * 60)
@@ -310,6 +319,16 @@ def main():
         orientation = get_image_orientation(wp)
         print(f"  Wallpaper {i}: {wp.name} ({orientation})")
     
+    # Burn in the place name and coordinates. Works on copies in
+    # wallpapers/labeled/; the originals in static_backgrounds are untouched.
+    if _annotation_enabled():
+        try:
+            from assets.static_label import labelled_copy
+            wallpapers = [labelled_copy(wp, load_asset_record(wp) or {}) for wp in wallpapers]
+            print(f"[INFO] Annotated {len(wallpapers)} wallpapers")
+        except Exception as e:
+            print(f"[WARN] Annotation failed ({e}); setting unannotated originals")
+
     # Set wallpapers with orientation awareness
     print("\n[4/4] Setting wallpapers...")
     try:
