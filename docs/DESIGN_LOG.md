@@ -21,6 +21,16 @@ corpus. `scripts/metadata/geo_sidecar_from_filename.py` is the place for it,
 and `asset_record` already carries the granularity and radius fields to
 record the result truthfully.
 
+### Stored granularity is noisy in both directions
+Spotted in production. The Ozarks photograph of Eminence, Missouri carries
+37.15N 91.36W, which is the town itself, while its record calls that a state
+centroid; Missouri's actual centroid is near 38.46N 92.29W. So some fixes are
+better than they claim to be, and the label understates them.
+
+Under-claiming is the safe direction and nothing misleads, so this is not
+urgent. It does mean the re-geocoding pass above should re-derive granularity
+from the match it actually makes rather than trusting the stored value.
+
 ### Event-aware labels on planner program videos
 `wallpapers/live_focus.json` already holds what the frame label lacks: a focus
 point (`lat`, `lon`, `radius_km`), a caption headline such as "Tropical

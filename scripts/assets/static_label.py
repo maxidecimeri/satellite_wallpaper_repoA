@@ -38,6 +38,9 @@ ORIENT_SUFFIX = re.compile(r"_(horiz|vert|horizontal|vertical)$", re.I)
 ENTITY_RE = re.compile(r"_+0?(39|34|38)_*", re.I)
 ENTITY_CHAR = {"39": "'", "34": '"', "38": "&"}
 ABBREV_RE = re.compile(r"(?<![A-Za-z0-9])(St|Mt|Ft|Dr|Pt|Ste|Mts)__")
+# Trailing pixel dimensions and scale tags are filing detail, not part of the place.
+DIMENSION_RE = re.compile(r"[\s_-]+\d{3,5}[\s_-]*[xX\u00d7][\s_-]*\d{3,5}[\s_-]*$")
+SCALE_RE = re.compile(r"[\s_-]+(4k|8k|uhd|hd|1080p|720p|wallpaper|desktop|background)[\s_-]*$", re.I)
 TITLE_WIDTH_FRACTION = 0.45
 
 # How the fix is described. A centroid is named as one.
@@ -58,6 +61,11 @@ def _cased(text):
 def title_from_filename(path):
     """The source description, which is the most reliable name the corpus has."""
     stem = ORIENT_SUFFIX.sub("", pathlib.Path(path).stem)
+    for _ in range(3):
+        trimmed = SCALE_RE.sub("", DIMENSION_RE.sub("", stem))
+        if trimmed == stem:
+            break
+        stem = trimmed
     stem = ENTITY_RE.sub(lambda m: ENTITY_CHAR[m.group(1)], stem)
     stem = ABBREV_RE.sub(lambda m: m.group(1) + ". ", stem)
     text = stem.replace("___", ", ").replace("__", ", ").replace("_", " ")
