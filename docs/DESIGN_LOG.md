@@ -21,6 +21,18 @@ corpus. `scripts/metadata/geo_sidecar_from_filename.py` is the place for it,
 and `asset_record` already carries the granularity and radius fields to
 record the result truthfully.
 
+### Compose the portrait canvas in PIL, not ffmpeg
+make_mp4 scales the 1280x720 frame into a 1080x1920 portrait canvas with
+ffmpeg padding, so the disk occupies 1080x607 and the bands above and below
+it are empty black. Two consequences: the frame legend is scaled to 84% and
+reads small on the panel, and the largest empty area on the display is
+unreachable by anything that draws at frame level.
+
+Padding in PIL before encoding would let the legend sit in those bands at
+full size, which is where it visually belongs on a portrait screen. The
+change touches a working renderer, so it wants its own pass with a rendered
+comparison rather than being folded into other work.
+
 ### Stored granularity is noisy in both directions
 Spotted in production. The Ozarks photograph of Eminence, Missouri carries
 37.15N 91.36W, which is the town itself, while its record calls that a state
