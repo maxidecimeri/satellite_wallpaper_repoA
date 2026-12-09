@@ -6,20 +6,25 @@ until it is either implemented or deliberately dropped, with the reason.
 ## 2026-12-08
 
 ### Re-geocode the static corpus from its filenames
-Highest value for the educational aim. Of 2,232 statics carrying coordinates,
-1,554 are state or country centroids, which locate nothing useful: the Kalalau
-Valley photograph carries Hawaii's centroid, which falls on Maui, and the
-Menorca beach carries Spain's, near Madrid. The labels now state that
-precision honestly, so nothing misleads, but most wallpapers still cannot tell
-you where they were taken.
+Partly done, 2026-12-08, by scripts/metadata/regeocode_from_titles.py.
+Verification-grade fixes went from 678 to 882 of 2,367. The pass also
+corrected outright errors, not just precision: an Arlington, Virginia
+photograph had been placed in Washington State, because the earlier pass
+matched "Washington" out of "Washington, D.C."; a Cabo San Lucas photograph
+sat in California, matched out of "Baja California".
 
-The fix is available: 2,362 of 2,367 filenames are descriptive and already
-name the place ("Kalalau Valley, Kauai, Hawaii, USA"). The existing pass
-matched on a coarse gazetteer and settled at state level. A landmark-level
-pass over the full descriptive string should promote a large share of the
-corpus. `scripts/metadata/geo_sidecar_from_filename.py` is the place for it,
-and `asset_record` already carries the granularity and radius fields to
-record the result truthfully.
+It is deliberately conservative. A first attempt matched "cliffs and green
+valley" to a town called Green in Ohio and a New Hampshire railway to Conway,
+Arkansas, so only whole comma-components count, never a word lifted from a
+phrase, and a US state in the title must agree with the city's admin1. That
+cost 248 plausible-looking matches and was worth it.
+
+What is left: 1,184 with no city match, 135 whose country the gazetteer does
+not resolve, 138 with too few title components. The gazetteer is
+geonames-cities15000, which has no landmark layer, so "Kalalau Valley" and
+"Bora Bora" still cannot be resolved; those need a finer gazetteer, which
+this environment cannot reach from the network. Running the script again is
+a no-op, so it is safe to re-run after any gazetteer change.
 
 ### Compose the portrait canvas in PIL, not ffmpeg
 make_mp4 scales the 1280x720 frame into a 1080x1920 portrait canvas with
