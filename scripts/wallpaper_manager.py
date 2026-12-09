@@ -246,6 +246,74 @@ def select_wallpapers_by_orientation(
 
 
 LEGEND_PATH = _REPO_ROOT / "wallpapers" / "monitor_legend.json"
+HOLD_PATH = _REPO_ROOT / "wallpapers" / "static_hold.json"
+DEFAULT_HOLD_CYCLES = {"aurora_night": 3}
+
+
+def _hold_cycles() -> dict:
+    """config/runtime_config.json -> static_hold_cycles. Cycles, not hours."""
+    try:
+        cfg = json.loads((_REPO_ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
+        out = dict(DEFAULT_HOLD_CYCLES)
+        out.update(cfg.get("static_hold_cycles") or {})
+        return out
+    except Exception:
+        return dict(DEFAULT_HOLD_CYCLES)
+
+
+def _load_holds(band: str) -> dict:
+    """Live holds for this time band. A band change drops them."""
+    try:
+        st = json.loads(HOLD_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if st.get("band") != band:
+        return {}
+    return st.get("monitors") or {}
+
+
+def _save_holds(band: str, monitors: dict) -> None:
+    try:
+        HOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = HOLD_PATH.with_suffix(".json.part")
+        tmp.write_text(json.dumps({"band": band, "monitors": monitors}, indent=2), encoding="utf-8")
+        tmp.replace(HOLD_PATH)
+    except Exception as e:
+        print(f"[WARN] Could not write hold state: {e}")
+
+
+def _apply_holds(monitors, wallpapers, band):
+    """Keep an aurora photograph up for several cycles instead of one.
+
+    Statics turn over once per cycle, which is too quick for a picture worth
+    looking at. An aurora shot at night is held for the configured number of
+    cycles; the hold is dropped when the time band changes or the file goes
+    away, so nothing can get stuck.
+    """
+    from assets.static_label import is_aurora
+    cycles = _hold_cycles()
+    held = _load_holds(band)
+    out, next_holds = [], {}
+    for mon, pick in zip(monitors, wallpapers):
+        key = str(mon.index)
+        h = held.get(key) or {}
+        left = int(h.get("cycles_left") or 0)
+        path = Path(h["path"]) if h.get("path") else None
+        if left > 0 and path and path.exists():
+            out.append(path)
+            if left - 1 > 0:
+                next_holds[key] = {"path": str(path), "cycles_left": left - 1}
+            print(f"[INFO] Monitor {mon.index}: holding {path.name} ({left} cycle(s) left)")
+            continue
+        out.append(pick)
+        if band == "night" and is_aurora(pick, load_asset_record(pick) or {}):
+            n = max(1, int(cycles.get("aurora_night", 3))) - 1
+            if n > 0:
+                next_holds[key] = {"path": str(pick), "cycles_left": n}
+                print(f"[INFO] Monitor {mon.index}: aurora at night, holding for {n + 1} cycles")
+    _save_holds(band, next_holds)
+    return out
+
 
 
 def _annotation_enabled() -> bool:
@@ -347,6 +415,9 @@ def main():
         orientation = get_image_orientation(wp)
         print(f"  Wallpaper {i}: {wp.name} ({orientation})")
     
+    # Some pictures deserve longer than one cycle.
+    wallpapers = _apply_holds(monitors, wallpapers, time_band)
+
     # Record what is going on each monitor so the satellite frame can list it.
     # The photographs themselves are set unmarked: text on a photograph mars it,
     # and the satellite canvas has black margins that cost nothing.

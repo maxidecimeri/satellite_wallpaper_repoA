@@ -158,3 +158,18 @@ def legend_entry(image_path, record):
     fix = "  ".join(coords[-2:]) if len(coords) >= 2 else ""
     name = titles[0] if titles else place
     return {"name": name, "coords": fix}
+
+
+# ---------- subject detection ----------
+# Multiword only, on purpose: a bare "aurora" is also a province in the
+# Philippines, and "Break of dawn, Baler, Aurora, Philippines" is a sunrise.
+AURORA_RE = re.compile(r"aurora borealis|aurora australis|northern lights|"
+                       r"southern lights|polar lights", re.I)
+
+
+def is_aurora(image_path, record=None):
+    """True when the image is an aurora photograph, by its own title."""
+    if AURORA_RE.search(title_from_filename(image_path)):
+        return True
+    place = ((record or {}).get("location") or {}).get("place") or ""
+    return bool(AURORA_RE.search(str(place)))
