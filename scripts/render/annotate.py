@@ -87,7 +87,7 @@ def wrap_to_width(draw, text, font, max_px):
     return textwrap.wrap(text, 6) or [text]
 
 
-def chip(img, lines, corner="tl", style="light", font=None, margin=MARGIN, pad=PAD):
+def chip(img, lines, corner="tl", style="light", font=None, margin=MARGIN, pad=PAD, offset=0):
     """Draw one chip of text in a corner. corner: tl, tr, bl, br.
 
     Returns the box it occupied, or None when there was nothing to draw.
@@ -108,7 +108,7 @@ def chip(img, lines, corner="tl", style="light", font=None, margin=MARGIN, pad=P
     right = corner.endswith("r")
     bottom = corner.startswith("b")
     x0 = (img.size[0] - margin - block_w) if right else margin
-    y0 = (img.size[1] - margin - block_h) if bottom else margin
+    y0 = (img.size[1] - margin - block_h - offset) if bottom else (margin + offset)
     box = (x0 - pad, y0 - pad, x0 + block_w + pad, y0 + block_h + pad)
 
     if plate[3] >= 255:

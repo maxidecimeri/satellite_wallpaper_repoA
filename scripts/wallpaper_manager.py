@@ -245,13 +245,41 @@ def select_wallpapers_by_orientation(
     return selected
 
 
+LEGEND_PATH = _REPO_ROOT / "wallpapers" / "monitor_legend.json"
+
+
 def _annotation_enabled() -> bool:
-    """config/runtime_config.json -> annotate_statics (default on)."""
+    """config/runtime_config.json -> annotate_statics (default off).
+
+    Burning the label into the photograph is kept for a machine that shows no
+    satellite surface and so has nowhere else to put it.
+    """
     try:
         cfg = json.loads((_REPO_ROOT / "config" / "runtime_config.json").read_text(encoding="utf-8"))
-        return bool(cfg.get("annotate_statics", True))
+        return bool(cfg.get("annotate_statics", False))
     except Exception:
-        return True
+        return False
+
+
+def _write_legend(monitors, wallpapers) -> None:
+    """What is on each static monitor, for the satellite frame to list."""
+    try:
+        from assets.static_label import legend_entry
+        entries = []
+        for mon, wp in zip(monitors, wallpapers):
+            e = legend_entry(wp, load_asset_record(wp) or {})
+            e["monitor"] = mon.index
+            e["file"] = Path(wp).name
+            entries.append(e)
+        payload = {"written_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+                   "entries": entries}
+        LEGEND_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = LEGEND_PATH.with_suffix(".json.part")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(LEGEND_PATH)
+        print(f"[INFO] Legend written for {len(entries)} monitors -> {LEGEND_PATH.name}")
+    except Exception as e:
+        print(f"[WARN] Could not write monitor legend: {e}")
 
 
 def main():
@@ -319,8 +347,12 @@ def main():
         orientation = get_image_orientation(wp)
         print(f"  Wallpaper {i}: {wp.name} ({orientation})")
     
-    # Burn in the place name and coordinates. Works on copies in
-    # wallpapers/labeled/; the originals in static_backgrounds are untouched.
+    # Record what is going on each monitor so the satellite frame can list it.
+    # The photographs themselves are set unmarked: text on a photograph mars it,
+    # and the satellite canvas has black margins that cost nothing.
+    _write_legend(monitors, wallpapers)
+
+    # Optional: burn the label into the photograph itself. Off by default.
     if _annotation_enabled():
         try:
             from assets.static_label import labelled_copy

@@ -143,3 +143,18 @@ def labelled_copy(image_path, record, cache_dir=CACHE_DIR):
     except Exception as e:
         print("[WARN] could not label " + src.name + ": " + repr(e))
         return src
+
+
+# ---------- legend ----------
+# The labels used to be burned into the photographs, which marred them. The
+# same facts now go on the satellite frame, which has black margins to spare,
+# as one line per monitor. This builds the entry; frame_label draws it.
+
+def legend_entry(image_path, record):
+    """{'name': ..., 'coords': ...} for one monitor, either value possibly ''."""
+    titles = title_lines(image_path, record)
+    coords = coord_lines(record)
+    place = coords[0] if len(coords) == 3 else ""
+    fix = "  ".join(coords[-2:]) if len(coords) >= 2 else ""
+    name = titles[0] if titles else place
+    return {"name": name, "coords": fix}

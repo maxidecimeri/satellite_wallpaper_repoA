@@ -20,7 +20,7 @@ sys.path.insert(0, str(_ROOT / "scripts" / "slider"))
 sys.path.insert(0, str(_ROOT / "scripts" / "fetch"))
 from config.config_loader import OUTPUT_BASE_DIR, build_view_key
 import abi_projection as ap
-from frame_label import coord_lines, label_frame, name_lines
+from frame_label import coord_lines, label_frame, load_legend, name_lines
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -218,6 +218,7 @@ def run_view(cat, view, border=DEFAULT_BORDER):
     ox, oy = (CANVAS[0] - fw) // 2, (CANVAS[1] - fh) // 2
     disk_box = (ox, oy, ox + fw, oy + fh)
     coords = coord_lines(footprint, sub_lon)
+    legend = load_legend()
     if not coords:
         print("[WARN] catalog states no footprint for " + sk + "/" + seck
               + "; frames go out without coordinates")
@@ -229,7 +230,7 @@ def run_view(cat, view, border=DEFAULT_BORDER):
     for i, ts in enumerate(times):
         img, missing = stitch_full(sk, seck, pk, ts, zoom, sec["tile_size"], cache)
         frame = stamp(logos(fit_to_canvas(img, CANVAS, overlay), badge), ts)
-        frame = label_frame(frame, view, footprint, sub_lon, disk_box)
+        frame = label_frame(frame, view, footprint, sub_lon, disk_box, legend)
         name = "cira-rammb-slider---" + sk + "---" + seck + "---" + pk + "-opacity-100---" + ts + ".png"
         frame.save(out_dir / name)
         written.append(name)

@@ -7,7 +7,10 @@ echo Registering tasks for %REPO%
 set "HL=%SystemRoot%\System32\conhost.exe --headless cmd.exe /d /c"
 schtasks /Create /F /TN "SatWallpaper Cycle" /TR "%HL% \"\"%REPO%\tools\run_satellite_cycle.bat\"\"" /SC HOURLY /MO 1 /IT
 schtasks /Create /F /TN "SatWallpaper Display Tick" /TR "%HL% \"\"%REPO%\tools\run_display_tick.bat\"\"" /SC MINUTE /MO 5 /IT
-schtasks /Create /F /TN "SatWallpaper Statics" /TR "%HL% \"\"%REPO%\tools\run_statics.bat\"\"" /SC MINUTE /MO 20 /IT
+rem Statics run inside the hourly cycle, before the frames are drawn, so the
+rem satellite frame legend matches what is actually on the other monitors.
+rem A separate faster task would change the photographs behind the legend.
+schtasks /Delete /F /TN "SatWallpaper Statics" >nul 2>&1
 schtasks /Create /F /TN "SatWallpaper Ingest" /TR "%HL% \"\"%REPO%\tools\run_ingest.bat\"\"" /SC MINUTE /MO 15 /IT
 rem Ambient viewing layer: logon task with settings schtasks cannot express (no time limit, watchdog repeat).
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install_ambient.ps1"
