@@ -96,7 +96,7 @@
   },
   "ambient": {
     "auto_enabled": true,
-    "idle_seconds": 300,
+    "idle_seconds": 120,
     "hotkey_candidates": [
       "ctrl+alt+shift+f12",
       "ctrl+alt+shift+f11",

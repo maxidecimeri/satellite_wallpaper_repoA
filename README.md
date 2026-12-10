@@ -33,3 +33,10 @@ It automates retrieval from publicly available sources, organizes them locally, 
    python -m venv satellite-wallpaper-env
    source satellite-wallpaper-env/bin/activate   # Linux/Mac
    .\satellite-wallpaper-env\Scripts\activate    # Windows
+   ```
+
+## Ambient viewing (C3)
+The satellite wallpaper can be shown over open windows after inactivity or with **Ctrl+Alt+Shift+F12**, without moving
+or focusing anything. Operations: [docs/ambient/OPERATIONS.md](docs/ambient/OPERATIONS.md) · design:
+[docs/ambient/ADR-0001-ambient-viewing-layer.md](docs/ambient/ADR-0001-ambient-viewing-layer.md) · evidence:
+[docs/ambient/VALIDATION.md](docs/ambient/VALIDATION.md).

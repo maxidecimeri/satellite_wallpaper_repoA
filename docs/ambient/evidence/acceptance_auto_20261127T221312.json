@@ -1,0 +1,27 @@
+{
+  "mode": "auto",
+  "at": "2026-11-27T22:13:12-05:00",
+  "results": [
+    {
+      "test": "automatic activation after 30s idle",
+      "pass": true,
+      "seconds_after_last_input": 31.0,
+      "idle_at_show": 31.0,
+      "focus_unchanged": true
+    },
+    {
+      "test": "screenshot: automatic view",
+      "pass": true,
+      "file": "docs\\ambient\\evidence\\auto_view.png"
+    },
+    {
+      "test": "resumed activity dismisses automatic view",
+      "pass": true,
+      "latency_ms": 26.0
+    },
+    {
+      "test": "no immediate re-activation after dismissal",
+      "pass": true
+    }
+  ]
+}

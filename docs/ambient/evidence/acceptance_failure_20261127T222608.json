@@ -1,0 +1,61 @@
+{
+  "mode": "failure",
+  "at": "2026-11-27T22:26:08-05:00",
+  "results": [
+    {
+      "test": "hung viewer is killed by the host watchdog (no frozen surface left)",
+      "pass": true,
+      "seconds": 6.1,
+      "leftover": []
+    },
+    {
+      "test": "hang counted as a viewing-layer failure (auto backs off)",
+      "pass": true,
+      "viewer": {
+        "running": false,
+        "reason": null,
+        "pid": null,
+        "last_exit": "exit code 1",
+        "failures": 1
+      }
+    },
+    {
+      "test": "crashed viewer leaves no surface and no orphaned decoder",
+      "pass": true,
+      "seconds": 0.01,
+      "leftover": []
+    },
+    {
+      "test": "host killed while viewing: surface gone, viewer and decoders gone",
+      "pass": true,
+      "seconds": 0.01,
+      "tree_before": [
+        [
+          50848,
+          "python.exe"
+        ],
+        [
+          20852,
+          "conhost.exe"
+        ],
+        [
+          31204,
+          "python.exe"
+        ],
+        [
+          62056,
+          "ffmpeg.exe"
+        ],
+        [
+          41456,
+          "conhost.exe"
+        ]
+      ],
+      "still_alive": []
+    },
+    {
+      "test": "host restarts cleanly after abnormal termination",
+      "pass": true
+    }
+  ]
+}

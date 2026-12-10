@@ -1,0 +1,44 @@
+{
+  "at": "2026-11-27T22:26:55-05:00",
+  "host_at_rest": {
+    "cpu_pct": 0.05,
+    "working_set_mb": 23.3,
+    "private_mb": 15.6,
+    "seconds": 30.0,
+    "auto_enabled": true
+  },
+  "viewing": {
+    "host (66228)": {
+      "cpu_pct": 0.0,
+      "working_set_mb": 23.6,
+      "private_mb": 15.7
+    },
+    "python.exe (57900)": {
+      "cpu_pct": 0.0,
+      "working_set_mb": 4.1,
+      "private_mb": 0.8
+    },
+    "  conhost.exe (7740)": {
+      "cpu_pct": 0.0,
+      "working_set_mb": 7.2,
+      "private_mb": 1.2
+    },
+    "  python.exe (40380)": {
+      "cpu_pct": 2.19,
+      "working_set_mb": 67.8,
+      "private_mb": 55.0
+    },
+    "    ffmpeg.exe (68996)": {
+      "cpu_pct": 1.95,
+      "working_set_mb": 319.1,
+      "private_mb": 323.7
+    },
+    "      conhost.exe (66648)": {
+      "cpu_pct": 0.0,
+      "working_set_mb": 7.1,
+      "private_mb": 1.2
+    }
+  },
+  "viewing_total_cpu_pct": 4.14,
+  "viewing_total_private_mb": 397.6
+}

@@ -73,3 +73,16 @@ logs/display.log
 config/fetch_health.json
 proposals/events/
 config/catalog/slider_catalog.json
+
+# ambient viewing layer: operator overrides and live status are per-machine runtime state
+config/ambient_state.json
+logs/ambient_status.json
+
+# annotated copies of static backgrounds; regenerated from the originals
+wallpapers/labeled/
+
+# machine-local display topology (see config/surfaces.local.example.json)
+config/surfaces.local.json
+wallpapers/monitor_legend.json
+wallpapers/static_hold.json
+ingest/ledger.json

@@ -1,0 +1,29 @@
+{
+  "mode": "refresh",
+  "at": "2026-11-27T22:26:25-05:00",
+  "results": [
+    {
+      "test": "new imagery published while showing is swapped in",
+      "pass": true,
+      "seconds_to_swap": 2.7,
+      "mean_abs_change": 8.1,
+      "from_": "GOES-19_East_752W_Full_Disk_GeoColor_CIRA.b.mp4",
+      "to": "GEO-KOMPSAT-2A_128E_Full_Disk_GeoColor_CIRA.a.mp4"
+    },
+    {
+      "test": "missing new imagery keeps the last valid imagery on screen",
+      "pass": true,
+      "nonblack_fraction": 0.129
+    },
+    {
+      "test": "viewer log shows both sources",
+      "pass": true,
+      "log_tail": [
+        "2026-11-27T22:26:16 [viewer] \\\\.\\DISPLAY3 1080x1920: video from wallpaper_engine: GEO-KOMPSAT-2A_128E_Full_Disk_GeoColor_CIRA.a.mp4",
+        "2026-11-27T22:26:20 [viewer] \\\\.\\DISPLAY3 1080x1920: video from live_focus: GOES-19_East_752W_Full_Disk_GeoColor_CIRA.b.mp4",
+        "2026-11-27T22:26:24 [viewer] dismissed: pointer moved",
+        "EXIT pointer moved"
+      ]
+    }
+  ]
+}

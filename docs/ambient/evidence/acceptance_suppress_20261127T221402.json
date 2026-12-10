@@ -1,0 +1,16 @@
+{
+  "mode": "suppress",
+  "at": "2026-11-27T22:14:02-05:00",
+  "results": [
+    {
+      "test": "display power request (video/call/presentation) suppresses activation",
+      "pass": true,
+      "blockers": null,
+      "idle": 63.6
+    },
+    {
+      "test": "activation proceeds once the request is released",
+      "pass": true
+    }
+  ]
+}

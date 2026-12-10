@@ -1,0 +1,58 @@
+{
+  "mode": "manual",
+  "at": "2026-11-27T22:12:09-05:00",
+  "results": [
+    {
+      "test": "hotkey opens viewer on every monitor",
+      "pass": true,
+      "seconds_to_visible": 0.431,
+      "surfaces": 3,
+      "monitors": 3
+    },
+    {
+      "test": "focus unchanged while viewing",
+      "pass": true
+    },
+    {
+      "test": "screenshot: manual view",
+      "pass": true,
+      "file": "docs\\ambient\\evidence\\manual_view.png"
+    },
+    {
+      "test": "mouse jitter (<= 2 px) does not dismiss",
+      "pass": true
+    },
+    {
+      "test": "pointer movement dismisses",
+      "pass": true,
+      "latency_ms": 35.9
+    },
+    {
+      "test": "keyboard dismisses",
+      "pass": true,
+      "latency_ms": 90.0
+    },
+    {
+      "test": "hotkey again exits and does not reopen",
+      "pass": true,
+      "latency_ms": 12.1
+    },
+    {
+      "test": "ambient_ctl show",
+      "pass": true,
+      "seconds_to_visible": 0.393
+    },
+    {
+      "test": "ambient_ctl stop terminates viewing",
+      "pass": true
+    },
+    {
+      "test": "workspace preserved: focus, placement, min/max state, z-order, monitors",
+      "pass": true,
+      "windows": 65,
+      "changed": [],
+      "z_order_same": true,
+      "foreground_same": true
+    }
+  ]
+}
